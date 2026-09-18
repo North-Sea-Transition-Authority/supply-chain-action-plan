@@ -31,8 +31,23 @@ public class TeamMemberRoleService {
     this.energyPortalServiceAccessService = energyPortalServiceAccessService;
   }
 
+  /**
+   * Updates the team roles held by a user within a team, adding or removing their access to the Energy Portal
+   * service (EPAS) as their overall role count transitions to or from zero.
+   *
+   * <p>This method performs no validation of the roles or user itself. Callers must validate that an access
+   * manager remains in the team - as {@code IndustryTeamMemberEditRolesValidator} and
+   * {@code RegulatorTeamMemberEditRolesValidator} do - except when calling in response to an EPAS EPMQ message
+   * (see {@code TeamRolesUpdateHandler}).
+   *
+   * @param team the team the roles are being updated for
+   * @param wuaId the web user account ID of the user whose roles are being updated
+   * @param roles the complete set of roles the user should hold within the team after this update
+   */
   @Transactional
   public void updateUserTeamRoles(Team team, long wuaId, Set<String> roles) {
+    var isNewUser = teamMemberService.getAllPermissionsForUser(wuaId).isEmpty();
+
     // Clear user's existing roles
     teamMemberRoleRepository.deleteAllByTeamAndWuaId(team, wuaId);
 
@@ -47,11 +62,15 @@ public class TeamMemberRoleService {
       teamMemberRoles.add(teamMemberRole);
     });
 
-    if (teamMemberService.getAllPermissionsForUser(wuaId).isEmpty()) {
+    if (isNewUser) {
       energyPortalServiceAccessService.addUser(wuaId);
     }
 
     teamMemberRoleRepository.saveAll(teamMemberRoles);
+
+    if (teamMemberRoleRepository.findAllByWuaId(wuaId).isEmpty()) {
+      energyPortalServiceAccessService.removeUser(wuaId);
+    }
 
     energyPortalAccountsMessagePublishingService.publishUsersRolesForTeam(
         wuaId,

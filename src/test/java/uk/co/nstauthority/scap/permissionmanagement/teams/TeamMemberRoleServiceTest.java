@@ -2,6 +2,7 @@ package uk.co.nstauthority.scap.permissionmanagement.teams;
 
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -50,6 +51,7 @@ class TeamMemberRoleServiceTest {
     var role = "ROLE_NAME";
 
     when(teamMemberService.getAllPermissionsForUser(wuaId)).thenReturn(List.of());
+    when(teamMemberRoleRepository.findAllByWuaId(wuaId)).thenReturn(List.of(TeamMemberRoleTestUtil.Builder().build()));
 
     teamMemberRoleService.updateUserTeamRoles(team, wuaId, Set.of(role));
 
@@ -60,6 +62,7 @@ class TeamMemberRoleServiceTest {
         .extracting(TeamMemberRole::getTeam, TeamMemberRole::getWuaId, TeamMemberRole::getRole)
         .containsExactly(tuple(team, wuaId, role));
     verify(energyPortalServiceAccessService).addUser(wuaId);
+    verify(energyPortalServiceAccessService, never()).removeUser(anyLong());
     verify(energyPortalAccountsMessagePublishingService).publishUsersRolesForTeam(
         wuaId,
         team.getUuid().toString(),
@@ -78,6 +81,8 @@ class TeamMemberRoleServiceTest {
 
     var rolesToGrant = Set.of(firstRole, secondRole);
 
+    when(teamMemberRoleRepository.findAllByWuaId(wuaId)).thenReturn(List.of(TeamMemberRoleTestUtil.Builder().build()));
+
     teamMemberRoleService.updateUserTeamRoles(team, wuaId, rolesToGrant);
 
     verify(teamMemberRoleRepository).deleteAllByTeamAndWuaId(team, wuaId);
@@ -92,6 +97,7 @@ class TeamMemberRoleServiceTest {
 
 
     verify(energyPortalServiceAccessService).addUser(wuaId);
+    verify(energyPortalServiceAccessService, never()).removeUser(anyLong());
     verify(teamMemberRoleRepository).deleteAllByTeamAndWuaId(team, wuaId);
     verify(energyPortalAccountsMessagePublishingService).publishUsersRolesForTeam(
         wuaId,
@@ -111,6 +117,7 @@ class TeamMemberRoleServiceTest {
     var rolesToGrant = Set.of(firstRole);
 
     when(teamMemberService.getAllPermissionsForUser(wuaId)).thenReturn(List.of(RolePermission.GRANT_ROLES));
+    when(teamMemberRoleRepository.findAllByWuaId(wuaId)).thenReturn(List.of(TeamMemberRoleTestUtil.Builder().build()));
 
     teamMemberRoleService.updateUserTeamRoles(team, wuaId, rolesToGrant);
 
@@ -130,6 +137,27 @@ class TeamMemberRoleServiceTest {
         team.getUuid().toString(),
         team.getTeamType().name(),
         Set.of(firstRole)
+    );
+  }
+
+  @Test
+  void updateUserTeamRoles_whenNoRolesLeft_thenRemoveEpasAccess() {
+
+    var team = TeamTestUtil.Builder().build();
+    var wuaId = 100L;
+
+    when(teamMemberService.getAllPermissionsForUser(wuaId)).thenReturn(List.of(RolePermission.GRANT_ROLES));
+    when(teamMemberRoleRepository.findAllByWuaId(wuaId)).thenReturn(List.of());
+
+    teamMemberRoleService.updateUserTeamRoles(team, wuaId, Set.of());
+
+    verify(teamMemberRoleRepository).deleteAllByTeamAndWuaId(team, wuaId);
+    verify(energyPortalServiceAccessService).removeUser(wuaId);
+    verify(energyPortalAccountsMessagePublishingService).publishUsersRolesForTeam(
+        wuaId,
+        team.getUuid().toString(),
+        team.getTeamType().name(),
+        Set.of()
     );
   }
 
