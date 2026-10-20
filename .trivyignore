@@ -10,12 +10,20 @@ GHSA-72hv-8253-57qq
 # com.fasterxml.jackson.core:jackson-databind
 CVE-2026-54515
 CVE-2026-59889
+CVE-2026-68497
+CVE-2026-91776
+CVE-2026-91777
+CVE-2026-19032
+CVE-2026-77310
+CVE-2026-83557
 GHSA-mhm7-754m-9p8w
 
-# io.netty:netty-codec
-CVE-2026-59901
+# com.fasterxml.jackson.core:jackson-core (app.jar)
+CVE-2026-89407
+CVE-2026-89425
 
-# io.netty:netty-codec-http
+# uk.co.fivium.energyportalapi:client
+CVE-2026-59901
 CVE-2026-55831
 CVE-2026-55833
 CVE-2026-56745
@@ -24,10 +32,26 @@ CVE-2026-59898
 CVE-2026-59899
 CVE-2026-59903
 CVE-2026-59921
-
-# io.netty:netty-codec-http2
 CVE-2026-56819
 CVE-2026-59900
+CVE-2026-75595
+CVE-2026-75596
+CVE-2026-49844
+
+# org.springframework.boot:spring-boot-starter-web
+CVE-2026-65182
+CVE-2026-65905
+CVE-2026-68525
+CVE-2026-47884
+CVE-2026-47890
+
+# org.springframework.boot:spring-boot-starter-freemarker
+CVE-2026-84939
+
+# org.springframework.security:spring-security-saml2-service-provider
+CVE-2025-14813
+CVE-2026-8763
+CVE-2026-13506
 
 # org.apache.logging.log4j:log4j-api
 CVE-2026-49844
@@ -36,4 +60,7 @@ CVE-2026-49844
 CVE-2025-14813
 
 # org.postgresql:postgresql
+CVE-2026-54291
+
+org.jooq:jooq-codegen
 CVE-2026-54291

@@ -51,7 +51,7 @@ steps:
       - name: docker-cache-image
         path: /drone/docker/image
     settings:
-      storage_driver: overlay2 --insecure-registry repo1.dev.fivium.local:5000 --dns=192.168.10.1
+      storage_driver: overlay2 --insecure-registry repo1.dev.fivium.local:5000 --dns=192.168.20.1
       cmd:
         - mkdir /drone/dockerconfig
         - echo $DOCKER_CONFIG_JSON > /drone/dockerconfig/config.json
@@ -82,7 +82,7 @@ steps:
 #      - name: docker-cache-image
 #        path: /drone/docker/image
 #    settings:
-#      storage_driver: overlay2 --insecure-registry repo1.dev.fivium.local:5000 --dns=192.168.10.1
+#      storage_driver: overlay2 --insecure-registry repo1.dev.fivium.local:5000 --dns=192.168.20.1
 #      cmd:
 #        - mkdir /drone/dockerconfig
 #        - echo $DOCKER_CONFIG_JSON > /drone/dockerconfig/config.json
@@ -155,13 +155,33 @@ steps:
       status:
         - success
 
+  - name: publish-ecr
+    image: plugins/ecr:21
+    settings:
+      repo: digital/supply-chain-action-plan
+      registry: 847993322739.dkr.ecr.eu-west-2.amazonaws.com
+      access_key: AKIA4K4CXHTZ7KAUZJWL
+      secret_key:
+        from_secret: ecr_secret_key
+      config:
+        from_secret: docker_config
+      region: eu-west-2
+      tags:
+        - ${DRONE_BRANCH//\//-}-${DRONE_BUILD_NUMBER}
+    when:
+      branch:
+        - develop
+        - main
+        - hotfix/**
+        - release/**
+
   - name: trivy-build-image
     image: docker:20.10.9
     volumes:
       - name: docker-sock
         path: /var/run/docker.sock
     commands:
-      - docker build -t quay.io/fivium/supply-chain-action-plan:trivy-scan-target .
+      - docker build -t digital/supply-chain-action-plan:trivy-scan-target .
 
   - name: trivy-scan
     image: aquasec/trivy:0.55.2
@@ -174,7 +194,7 @@ steps:
         path: /var/webfiles
     commands:
       # timeout set as initial cache population can seemingly take a while sometimes
-      - trivy image --timeout 30m --exit-code 1 quay.io/fivium/supply-chain-action-plan:trivy-scan-target
+      - trivy image --timeout 30m --exit-code 1 digital/supply-chain-action-plan:trivy-scan-target
     when:
       status:
         - success
@@ -308,7 +328,7 @@ steps:
       - name: docker-cache-image
         path: /drone/docker/image
     settings:
-      storage_driver: overlay2 --insecure-registry repo1.dev.fivium.local:5000 --dns=192.168.10.1
+      storage_driver: overlay2 --insecure-registry repo1.dev.fivium.local:5000 --dns=192.168.20.1
       cmd:
         - mkdir /drone/dockerconfig
         - echo $DOCKER_CONFIG_JSON > /drone/dockerconfig/config.json
@@ -364,6 +384,12 @@ volumes:
 kind: secret
 name: docker_config
 data: omXf/YTTknAOcw04+VKvmHuRlZSAW7mqV6mFzo+z97u+7NIn01aOy87pikjm93t/67AsNaYRGE3LIUrEKUmd6uH1574naWhdPDvhXpY0/FEwkLxjY5k0ze6IZJeLPdiOLMeyS105UvcA5YJV36KMYg6Aqzx9x+GO/gEM+V3jtS/r8UDjcMTqQxozu4Fb7TK5UoOCqRPOIFMS/jIahD7cXf3BHnQ0vy2wrWa07qq47Sam9bAZh0KJaYawF3tfqsZ7fZtxOSZE73k/lUcLDbJjPy9wprs1xumszf0F6bRmv/P3DSAUi+VHESeRJT4lm8UPjzyi2qA8JJK+FXi3wrZ77exSdekSR0L1H9bzpsw4
+
+---
+
+kind: secret
+name: ecr_secret_key
+data: 5P7QRw8a1rpG4Y6B8l0wfL0RwQC7kaHsgCxNBjZODIq9Vz64f8UGjVc8JVjf27/2rnkSCN4bbBmVofec+CMFcC+pk54=
 
 ---
 
