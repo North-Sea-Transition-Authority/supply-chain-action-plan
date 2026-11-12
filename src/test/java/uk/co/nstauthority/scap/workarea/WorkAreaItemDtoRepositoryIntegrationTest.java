@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.tuple;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.Month;
 import java.util.Collections;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,8 @@ import uk.co.nstauthority.scap.scap.plannedtender.PlannedTender;
 import uk.co.nstauthority.scap.scap.projectdetails.ProjectDetails;
 import uk.co.nstauthority.scap.scap.projectperformance.ProjectPerformance;
 import uk.co.nstauthority.scap.scap.scap.Scap;
+import uk.co.nstauthority.scap.workarea.updaterequests.UpdateRequest;
+import uk.co.nstauthority.scap.workarea.updaterequests.UpdateRequestType;
 
 @Transactional
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -136,5 +140,72 @@ class WorkAreaItemDtoRepositoryIntegrationTest extends AbstractIntegrationTest {
     );
   }
 
+  @Test
+  void getAllByOrganisationGroups_WhenResolvedAndOpenUpdateRequests_ReturnsOnlyOpenUpdateRequest() {
+    var resolvedUpdateRequest = new UpdateRequest(
+        scap,
+        UpdateRequestType.FURTHER_INFORMATION,
+        LocalDate.of(2020, 1, 1),
+        null
+    );
+    resolvedUpdateRequest.setCreatedByUserId(1);
+    resolvedUpdateRequest.setResolutionDate(LocalDate.of(2020, Month.JANUARY, 2));
 
+    var openUpdateRequest = new UpdateRequest(
+        scap,
+        UpdateRequestType.UPDATE,
+        LocalDate.of(2030, 6, 1),
+        null
+    );
+    openUpdateRequest.setCreatedByUserId(1);
+
+    entityManager.persist(resolvedUpdateRequest);
+    entityManager.persist(openUpdateRequest);
+    entityManager.flush();
+
+    var workAreaItemDtoList = workAreaItemDtoRepository
+        .getAllByOrganisationGroups(Collections.singletonList(scap.getOrganisationGroupId()));
+
+    assertThat(workAreaItemDtoList).extracting(
+        WorkAreaItemDto::scapId,
+        WorkAreaItemDto::resolutionDate,
+        WorkAreaItemDto::dueDate,
+        WorkAreaItemDto::updateRequestType
+    ).containsExactly(tuple(
+        scap.getId(),
+        null,
+        openUpdateRequest.getDueDate(),
+        openUpdateRequest.getUpdateRequestType()
+    ));
+  }
+
+  @Test
+  void getAllByOrganisationGroups_WhenOnlyResolvedUpdateRequest_ReturnsNoUpdateRequestData() {
+    var resolvedUpdateRequest = new UpdateRequest(
+        scap,
+        UpdateRequestType.FURTHER_INFORMATION,
+        LocalDate.of(2020, 1, 1),
+        null
+    );
+    resolvedUpdateRequest.setCreatedByUserId(1);
+    resolvedUpdateRequest.setResolutionDate(LocalDate.of(2020, Month.JANUARY, 2));
+
+    entityManager.persist(resolvedUpdateRequest);
+    entityManager.flush();
+
+    var workAreaItemDtoList = workAreaItemDtoRepository
+        .getAllByOrganisationGroups(Collections.singletonList(scap.getOrganisationGroupId()));
+
+    assertThat(workAreaItemDtoList).extracting(
+        WorkAreaItemDto::scapId,
+        WorkAreaItemDto::resolutionDate,
+        WorkAreaItemDto::dueDate,
+        WorkAreaItemDto::updateRequestType
+    ).containsExactly(tuple(
+        scap.getId(),
+        null,
+        null,
+        null
+    ));
+  }
 }

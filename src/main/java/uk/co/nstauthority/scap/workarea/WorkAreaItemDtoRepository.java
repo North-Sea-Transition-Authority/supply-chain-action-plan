@@ -18,7 +18,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 import uk.co.nstauthority.scap.scap.detail.ScapDetailStatus;
 
-@SuppressWarnings("resource")
 @Repository
 class WorkAreaItemDtoRepository {
 
@@ -50,7 +49,6 @@ class WorkAreaItemDtoRepository {
         .distinctOn(SCAPS.SCAP_ID)
         .from(SCAPS)
         .join(SCAP_DETAILS).onKey(SCAP_DETAILS.SCAP_ID)
-        .leftJoin(SCAP_UPDATE_REQUESTS).onKey(SCAP_UPDATE_REQUESTS.SCAP_ID)
         .where(displayConditions)
         .orderBy(SCAPS.SCAP_ID, SCAP_DETAILS.VERSION_NUMBER.desc());
 
@@ -74,7 +72,8 @@ class WorkAreaItemDtoRepository {
         .distinctOn(SCAPS.SCAP_ID)
         .from(SCAPS)
         .join(SCAP_DETAILS).onKey(SCAP_DETAILS.SCAP_ID)
-        .leftJoin(SCAP_UPDATE_REQUESTS).onKey(SCAP_UPDATE_REQUESTS.SCAP_ID)
+        .leftJoin(SCAP_UPDATE_REQUESTS)
+        .on(SCAP_UPDATE_REQUESTS.SCAP_ID.eq(SCAPS.SCAP_ID).and(SCAP_UPDATE_REQUESTS.RESOLUTION_DATE.isNull()))
         .leftJoin(PROJECT_DETAILS).onKey(PROJECT_DETAILS.SCAP_DETAIL_ID)
         .leftJoin(PROJECT_PERFORMANCES).onKey(PROJECT_PERFORMANCES.SCAP_DETAIL_ID)
         .leftJoin(CONTRACTING_PERFORMANCE_OVERVIEWS).onKey(CONTRACTING_PERFORMANCE_OVERVIEWS.SCAP_DETAIL_ID)
