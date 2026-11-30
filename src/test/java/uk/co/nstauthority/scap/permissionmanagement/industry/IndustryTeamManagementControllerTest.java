@@ -50,7 +50,7 @@ class IndustryTeamManagementControllerTest extends AbstractIndustryTeamControlle
 
   @Test
   void renderMemberList_whenNoTeamFound_thenNotFound() throws Exception {
-    when(teamService.getTeam(teamId)).thenThrow(ScapEntityNotFoundException.class);
+    when(teamService.getIndustryTeam(teamId)).thenThrow(ScapEntityNotFoundException.class);
 
     mockMvc.perform(
       get(ReverseRouter.route(on(IndustryTeamMemberController.class).renderMemberList(teamId)))

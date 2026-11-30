@@ -2,6 +2,8 @@ package uk.co.nstauthority.scap.permissionmanagement.industry;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,6 +27,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import uk.co.nstauthority.scap.energyportal.WebUserAccountId;
+import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.permissionmanagement.RolePermission;
 import uk.co.nstauthority.scap.permissionmanagement.TeamId;
@@ -136,5 +139,28 @@ class IndustryRemoveMemberControllerTest extends AbstractIndustryTeamControllerT
   private void canRemoveTeamMember() {
     when(teamMemberService.findTeamMember(team, wuaId)).thenReturn(Optional.of(teamMember));
     when(teamMemberRemovalService.canRemoveTeamMember(any(), any())).thenReturn(true);
+  }
+
+  @Test
+  void renderRemoveMember_whenNotIndustryTeam_thenNotFound() throws Exception {
+    when(teamService.getIndustryTeam(teamId)).thenThrow(new ScapEntityNotFoundException("Not an industry team"));
+
+    mockMvc.perform(get(ReverseRouter.route(on(IndustryRemoveMemberController.class)
+            .renderRemoveMember(teamId, wuaId)))
+            .with(authenticatedScapUser()))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void removeMember_whenNotIndustryTeam_thenNotFound() throws Exception {
+    when(teamService.getIndustryTeam(teamId)).thenThrow(new ScapEntityNotFoundException("Not an industry team"));
+
+    mockMvc.perform(post(ReverseRouter.route(on(IndustryRemoveMemberController.class)
+            .removeMember(teamId, wuaId, null)))
+            .with(authenticatedScapUser())
+            .with(csrf()))
+        .andExpect(status().isNotFound());
+
+    verify(teamMemberRemovalService, never()).removeTeamMember(any(), any());
   }
 }

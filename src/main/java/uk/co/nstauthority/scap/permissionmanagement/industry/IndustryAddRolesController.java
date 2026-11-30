@@ -56,8 +56,8 @@ class IndustryAddRolesController extends AddRolesController {
   @GetMapping("/add-member/{wuaId}/roles")
   public ModelAndView renderAddTeamMemberRoles(@PathVariable("teamId") TeamId teamId,
                                                @PathVariable("wuaId") WebUserAccountId webUserAccountId) {
+    var team = teamService.getIndustryTeam(teamId);
     var energyPortalUser = energyPortalUserService.getEnergyPortalUser(webUserAccountId);
-    var team = teamService.getTeam(teamId);
     boolean userHasAllowedEmail = allowedDomainService.isAllowedDomain(energyPortalUser.emailAddress(), team);
 
     return getAddTeamMemberRolesModelAndView(energyPortalUser, new TeamMemberRolesForm())
@@ -84,6 +84,7 @@ class IndustryAddRolesController extends AddRolesController {
                                                 @ModelAttribute("form") TeamMemberRolesForm form,
                                                 BindingResult bindingResult,
                                                 RedirectAttributes redirectAttributes) {
+    teamService.getIndustryTeam(teamId); // Will 404 if invalid or non industry teamId provided
     var energyPortalUser = energyPortalUserService.getEnergyPortalUser(webUserAccountId);
     industryTeamMemberRolesValidator.validate(form, bindingResult);
 

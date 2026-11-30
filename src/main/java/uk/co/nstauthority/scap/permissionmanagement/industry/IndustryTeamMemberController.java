@@ -52,7 +52,7 @@ public class IndustryTeamMemberController {
   @GetMapping("/{teamId}")
   public ModelAndView renderMemberList(@PathVariable("teamId") TeamId teamId) {
 
-    var team = teamService.getTeam(teamId);
+    var team = teamService.getIndustryTeam(teamId);
     var user = userDetailService.getUserDetail();
     var modelAndView = new ModelAndView("scap/permissionmanagement/teamMembers")
         .addObject("pageTitle", "Manage %s".formatted(team.getDisplayName()))

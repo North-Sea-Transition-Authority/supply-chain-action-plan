@@ -28,6 +28,9 @@ import uk.co.nstauthority.scap.permissionmanagement.teams.TeamService;
 @RequestMapping("/permission-management/industry/{teamId}/remove/{wuaId}")
 @HasAnyPermissionForTeam(allowRegulatorAccess = true, permissions = RolePermission.MANAGE_ORGANISATIONS)
 public class IndustryRemoveMemberController extends RemoveMemberController {
+
+  private final TeamService teamService;
+
   @Autowired
   public IndustryRemoveMemberController(TeamService teamService,
                                         TeamMemberService teamMemberService,
@@ -40,12 +43,14 @@ public class IndustryRemoveMemberController extends RemoveMemberController {
         teamMemberViewService,
         teamMemberRemovalService
     );
+    this.teamService = teamService;
   }
 
   @Override
   @GetMapping
   public ModelAndView renderRemoveMember(@PathVariable("teamId") TeamId teamId,
                                          @PathVariable("wuaId") WebUserAccountId wuaId) {
+    teamService.getIndustryTeam(teamId); // Will 404 if invalid or non industry teamId provided
     return super.renderRemoveMember(teamId, wuaId)
         .addObject("backLinkUrl", ReverseRouter.route(on(IndustryTeamMemberController.class)
             .renderMemberList(teamId)))
@@ -57,6 +62,7 @@ public class IndustryRemoveMemberController extends RemoveMemberController {
   public ModelAndView removeMember(@PathVariable("teamId") TeamId teamId,
                                    @PathVariable("wuaId") WebUserAccountId wuaId,
                                    RedirectAttributes redirectAttributes) {
+    teamService.getIndustryTeam(teamId); // Will 404 if invalid or non industry teamId provided
     return super.removeMember(teamId,
         wuaId,
         redirectAttributes,

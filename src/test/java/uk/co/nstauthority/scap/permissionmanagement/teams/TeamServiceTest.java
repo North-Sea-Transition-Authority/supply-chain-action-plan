@@ -2,6 +2,7 @@ package uk.co.nstauthority.scap.permissionmanagement.teams;
 
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,6 +16,7 @@ import static org.mockito.Mockito.when;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -71,6 +73,33 @@ class TeamServiceTest {
 
     assertThat(result).isEqualTo(team);
     verify(teamRepository).findByUuid(team.getUuid());
+  }
+
+  @Test
+  void getIndustryTeam_whenIndustryTeam_thenReturnTeam() {
+    var team = TeamTestUtil.Builder().withTeamType(TeamType.INDUSTRY).build();
+    when(teamRepository.findByUuid(team.getUuid())).thenReturn(Optional.of(team));
+
+    assertThat(teamService.getIndustryTeam(TeamId.valueOf(team.getUuid()))).isEqualTo(team);
+  }
+
+  @Test
+  void getIndustryTeam_whenRegulatorTeam_thenNotFound() {
+    var team = TeamTestUtil.Builder().withTeamType(TeamType.REGULATOR).build();
+    var teamId = TeamId.valueOf(team.getUuid());
+    when(teamRepository.findByUuid(team.getUuid())).thenReturn(Optional.of(team));
+
+    assertThatThrownBy(() -> teamService.getIndustryTeam(teamId))
+        .isInstanceOf(ScapEntityNotFoundException.class);
+  }
+
+  @Test
+  void getIndustryTeam_whenNoMatch_thenNotFound() {
+    var teamId = new TeamId(UUID.randomUUID());
+    when(teamRepository.findByUuid(teamId.uuid())).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> teamService.getIndustryTeam(teamId))
+        .isInstanceOf(ScapEntityNotFoundException.class);
   }
 
   @Test

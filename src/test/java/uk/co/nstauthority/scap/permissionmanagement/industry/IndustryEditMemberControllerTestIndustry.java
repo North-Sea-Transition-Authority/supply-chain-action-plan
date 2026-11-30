@@ -1,6 +1,11 @@
 package uk.co.nstauthority.scap.permissionmanagement.industry;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -12,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.validation.BeanPropertyBindingResult;
+import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.permissionmanagement.TeamMemberRolesForm;
 import uk.co.nstauthority.scap.permissionmanagement.teams.TeamMemberRoleService;
@@ -52,5 +58,30 @@ class IndustryEditMemberControllerTest extends AbstractIndustryTeamControllerTes
         .getFlashMap();
 
     assertThat(flashAttributes.get(NotificationBannerUtils.NOTIFICATION_BANNER_OBJECT_NAME)).isNotNull();
+  }
+
+  @Test
+  void renderEditMember_whenNotIndustryTeam_thenNotFound() throws Exception {
+    when(teamService.getIndustryTeam(teamId)).thenThrow(new ScapEntityNotFoundException("Not an industry team"));
+
+    mockMvc.perform(get(ReverseRouter.route(on(IndustryEditMemberController.class)
+            .renderEditMember(teamId, webUserAccountId)))
+            .with(authenticatedScapUser()))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void editMember_whenNotIndustryTeam_thenNotFound() throws Exception {
+    var form = new TeamMemberRolesForm();
+    var bindingResult = new BeanPropertyBindingResult(form, "form");
+    when(teamService.getIndustryTeam(teamId)).thenThrow(new ScapEntityNotFoundException("Not an industry team"));
+
+    mockMvc.perform(post(ReverseRouter.route(on(IndustryEditMemberController.class)
+            .editMember(teamId, webUserAccountId, form, bindingResult, null)))
+            .with(authenticatedScapUser())
+            .with(csrf()))
+        .andExpect(status().isNotFound());
+
+    verify(teamMemberRoleService, never()).updateUserTeamRoles(any(), anyLong(), any());
   }
 }

@@ -22,6 +22,7 @@ import uk.co.nstauthority.scap.permissionmanagement.RolePermission;
 import uk.co.nstauthority.scap.permissionmanagement.TeamId;
 import uk.co.nstauthority.scap.permissionmanagement.teams.AddMemberController;
 import uk.co.nstauthority.scap.permissionmanagement.teams.AddTeamMemberValidator;
+import uk.co.nstauthority.scap.permissionmanagement.teams.TeamService;
 
 @Controller
 @IsMemberOfTeam(allowRegulatorAccess = true)
@@ -29,21 +30,26 @@ import uk.co.nstauthority.scap.permissionmanagement.teams.AddTeamMemberValidator
 @HasAnyPermissionForTeam(allowRegulatorAccess = true, permissions = RolePermission.MANAGE_ORGANISATIONS)
 class IndustryAddMemberController extends AddMemberController {
 
+  private final TeamService teamService;
+
   @Autowired
   IndustryAddMemberController(SamlProperties samlProperties,
                               ControllerHelperService controllerHelperService,
                               AddTeamMemberValidator addTeamMemberValidator,
-                              EnergyPortalUserService energyPortalUserService) {
+                              EnergyPortalUserService energyPortalUserService,
+                              TeamService teamService) {
     super(
         samlProperties,
         controllerHelperService,
         addTeamMemberValidator,
         energyPortalUserService
     );
+    this.teamService = teamService;
   }
 
   @GetMapping("/add-member")
   ModelAndView renderAddTeamMember(@PathVariable("teamId") TeamId teamId) {
+    teamService.getIndustryTeam(teamId); // Will 404 if invalid or non industry teamId provided
     var form = new AddTeamMemberForm();
     return getAddTeamMemberModelAndView(form)
         .addObject(
@@ -56,6 +62,7 @@ class IndustryAddMemberController extends AddMemberController {
   public ModelAndView addMemberToTeamSubmission(@PathVariable("teamId") TeamId teamId,
                                                 @ModelAttribute("form") AddTeamMemberForm form,
                                                 BindingResult bindingResult) {
+    teamService.getIndustryTeam(teamId); // Will 404 if invalid or non industry teamId provided
     return super.addMemberToTeamSubmission(teamId,
         form,
         bindingResult,

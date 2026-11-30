@@ -5,6 +5,7 @@ import static org.springframework.web.servlet.mvc.method.annotation.MvcUriCompon
 import java.util.Collections;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import uk.co.fivium.energyportal.serviceproviders.epmq.ScopeType;
@@ -19,7 +21,6 @@ import uk.co.fivium.energyportal.serviceproviders.epmq.messages.ServiceProviderT
 import uk.co.fivium.energyportal.starter.serviceproviders.EnergyPortalAccountsMessagePublishingService;
 import uk.co.nstauthority.scap.authentication.UserDetailService;
 import uk.co.nstauthority.scap.controllerhelper.ControllerHelperService;
-import uk.co.nstauthority.scap.endpointvalidation.annotations.UserHasAnyPermission;
 import uk.co.nstauthority.scap.fds.notificationbanner.NotificationBannerBodyLine;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.permissionmanagement.RolePermission;
@@ -34,7 +35,6 @@ import uk.co.nstauthority.scap.util.NotificationBannerUtils;
 
 @Controller
 @RequestMapping("/permission-management")
-@UserHasAnyPermission(permissions = RolePermission.MANAGE_ORGANISATIONS)
 public class TeamManagementController {
 
   private final TeamService teamService;
@@ -97,9 +97,10 @@ public class TeamManagementController {
 
   @GetMapping("/delete/{teamId}")
   public ModelAndView renderArchiveTeamConfirmation(@PathVariable("teamId") TeamId teamId) {
+    checkUserIsRegulatorWithManageOrganisations();
     return new ModelAndView("scap/permissionmanagement/removeTeam")
         .addObject("pageTitle", "Are you sure you want to archive this team?")
-        .addObject("team", teamService.getTeam(teamId))
+        .addObject("team", teamService.getIndustryTeam(teamId))
         .addObject("removeUrl",
             ReverseRouter.route(on(TeamManagementController.class).archiveTeam(teamId, null)))
         .addObject("backLinkUrl",
@@ -109,7 +110,8 @@ public class TeamManagementController {
   @PostMapping("/delete/{teamId}")
   public ModelAndView archiveTeam(@PathVariable("teamId") TeamId teamId,
                                   RedirectAttributes redirectAttributes) {
-    var team = teamService.getTeam(teamId);
+    checkUserIsRegulatorWithManageOrganisations();
+    var team = teamService.getIndustryTeam(teamId);
     teamService.archiveTeam(team);
 
     NotificationBannerUtils.successBannerRedirect(
@@ -122,6 +124,7 @@ public class TeamManagementController {
 
   @GetMapping("/new-team")
   public ModelAndView renderNewIndustryTeamForm(@ModelAttribute("form") NewTeamForm form) {
+    checkUserIsRegulatorWithManageOrganisations();
     return new ModelAndView("scap/permissionmanagement/addTeam")
         .addObject("organisationGroupSearchRestUrl", organisationGroupSearchRestUrl)
         .addObject("submitFormUrl",
@@ -133,12 +136,26 @@ public class TeamManagementController {
   @PostMapping("/new-team")
   public ModelAndView addNewIndustryTeam(@ModelAttribute("form") NewTeamForm form,
                                          BindingResult bindingResult) {
-
+    checkUserIsRegulatorWithManageOrganisations();
     newTeamFormvalidator.validate(form, bindingResult);
     return controllerHelperService.checkErrorsAndRedirect(bindingResult,
         renderNewIndustryTeamForm(form),
         form,
         () -> saveNewIndustryTeam(form));
+  }
+
+  private void checkUserIsRegulatorWithManageOrganisations() {
+    var user = userDetailService.getUserDetail();
+    var hasPermission = teamMemberService.findTeamMember(teamService.getRegulatorTeam(), user.getWebUserAccountId())
+        .stream()
+        .flatMap(teamMember -> teamMember.roles().stream())
+        .anyMatch(role -> role.getRolePermissions().contains(RolePermission.MANAGE_ORGANISATIONS));
+
+    if (!hasPermission) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+          "User with ID %s must be a regulator with %s to create or archive teams"
+              .formatted(user.wuaId(), RolePermission.MANAGE_ORGANISATIONS));
+    }
   }
 
   private ModelAndView saveNewIndustryTeam(NewTeamForm form) {

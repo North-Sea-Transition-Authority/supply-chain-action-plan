@@ -2,6 +2,8 @@ package uk.co.nstauthority.scap.permissionmanagement.industry;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -20,6 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.validation.BeanPropertyBindingResult;
 import uk.co.nstauthority.scap.energyportal.EnergyPortalUserDto;
 import uk.co.nstauthority.scap.energyportal.EnergyPortalUserService;
+import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.permissionmanagement.AddTeamMemberForm;
 import uk.co.nstauthority.scap.permissionmanagement.RolePermission;
@@ -95,5 +98,28 @@ class IndustryAddMemberControllerTest extends AbstractIndustryTeamControllerTest
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectUrl("/permission-management/industry/%s/add-member/%s/roles"
             .formatted(teamId.uuid().toString(), energyPortalDto.webUserAccountId())));
+  }
+
+  @Test
+  void renderAddTeamMember_whenNotIndustryTeam_thenNotFound() throws Exception {
+    when(teamService.getIndustryTeam(teamId)).thenThrow(new ScapEntityNotFoundException("Not an industry team"));
+
+    mockMvc.perform(get(ReverseRouter.route(on(IndustryAddMemberController.class)
+            .renderAddTeamMember(teamId)))
+            .with(authenticatedScapUser()))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void addMemberToTeamSubmission_whenNotIndustryTeam_thenNotFound() throws Exception {
+    when(teamService.getIndustryTeam(teamId)).thenThrow(new ScapEntityNotFoundException("Not an industry team"));
+
+    mockMvc.perform(post(ReverseRouter.route(on(IndustryAddMemberController.class)
+            .addMemberToTeamSubmission(teamId, form, bindingResult)))
+            .with(authenticatedScapUser())
+            .with(csrf()))
+        .andExpect(status().isNotFound());
+
+    verify(addTeamMemberValidator, never()).validate(any(), any());
   }
 }

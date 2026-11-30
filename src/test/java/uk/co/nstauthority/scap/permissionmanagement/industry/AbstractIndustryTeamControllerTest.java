@@ -37,6 +37,7 @@ public abstract class AbstractIndustryTeamControllerTest extends AbstractControl
   void setupTeamMocks() {
 
     when(teamService.getTeam(any())).thenReturn(team);
+    when(teamService.getIndustryTeam(any())).thenReturn(team);
     when(teamService.getRegulatorTeam()).thenReturn(getRegulatorTeam());
     when(teamMemberService.findTeamMember(any(Team.class), eq(webUserAccountId))).thenReturn(Optional.of(getTeamMember()));
     when(teamMemberService.getTeamMember(any(Team.class), eq(webUserAccountId))).thenReturn(getTeamMember());

@@ -1,8 +1,8 @@
 package uk.co.nstauthority.scap.permissionmanagement;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,13 +21,18 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import uk.co.fivium.energyportal.serviceproviders.epmq.ScopeType;
 import uk.co.fivium.energyportal.serviceproviders.epmq.messages.ServiceProviderTeamDto;
 import uk.co.fivium.energyportal.starter.serviceproviders.EnergyPortalAccountsMessagePublishingService;
 import uk.co.fivium.energyportalapi.generated.types.OrganisationGroup;
+import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.permissionmanagement.industry.AbstractIndustryTeamControllerTest;
 import uk.co.nstauthority.scap.permissionmanagement.regulator.RegulatorTeamRole;
@@ -149,7 +154,23 @@ class TeamManagementControllerTest extends AbstractIndustryTeamControllerTest {
   }
 
   @Test
+  void renderTeamList_userWithoutManageOrganisations_thenOk() throws Exception {
+    var team = new TeamView(new TeamId(UUID.randomUUID()), TeamType.INDUSTRY, "CENTRICA");
+    var otherTeam = new TeamView(new TeamId(UUID.randomUUID()), TeamType.INDUSTRY, "SHELL");
+
+    when(teamMemberService.getAllPermissionsForUser(testUser)).thenReturn(List.of(RolePermission.VIEW_SCAP));
+    when(teamService.findTeamsByUser(testUser)).thenReturn(List.of(team, otherTeam));
+
+    mockMvc.perform(
+            get(ReverseRouter.route(on(TeamManagementController.class).renderTeamList()))
+                .with(authenticatedScapUser()))
+        .andExpect(status().isOk())
+        .andExpect(model().attribute("allTeams", List.of(team, otherTeam)));
+  }
+
+  @Test
   void renderNewTeamForm_authorisedUser_isOk() throws Exception {
+    givenUserIsRegulatorWithRole(RegulatorTeamRole.ORGANISATION_ACCESS_MANAGER);
 
     mockMvc.perform(
         get(ReverseRouter.route(on(TeamManagementController.class).renderNewIndustryTeamForm(new NewTeamForm())))
@@ -173,6 +194,7 @@ class TeamManagementControllerTest extends AbstractIndustryTeamControllerTest {
     var uuid = UUID.randomUUID();
     var newTeam = TeamTestUtil.Builder().withTeamType(TeamType.INDUSTRY).withId(uuid).build();
 
+    givenUserIsRegulatorWithRole(RegulatorTeamRole.ORGANISATION_ACCESS_MANAGER);
     when(teamService.validate(any(), any())).thenReturn(emptyBindingResult());
     when(teamService.createTeam("Royal Dutch Shell", 10000)).thenReturn(newTeam);
     when(organisationGroupService.getOrganisationGroupById(any(), any())).thenReturn(Optional.of(orgGroup));when(userDetailService.getUserDetail()).thenReturn(testUser);
@@ -203,6 +225,7 @@ class TeamManagementControllerTest extends AbstractIndustryTeamControllerTest {
     var form = new NewTeamForm();
     form.setOrganisationGroupId("10000");
 
+    givenUserIsRegulatorWithRole(RegulatorTeamRole.ORGANISATION_ACCESS_MANAGER);
     when(teamService.validate(any(), any())).thenReturn(emptyBindingResult());
     when(userDetailService.getUserDetail()).thenReturn(testUser);
 
@@ -217,23 +240,74 @@ class TeamManagementControllerTest extends AbstractIndustryTeamControllerTest {
     verify(energyPortalAccountsMessagePublishingService, never()).publishTeam(any());
   }
 
-  @Test
-  void renderArchiveTeamConfirmation_userNotPermitted() throws Exception {
+  @ParameterizedTest
+  @MethodSource("usersWithoutRegulatorManageOrganisations")
+  void renderNewTeamForm_userNotRegulatorWithManageOrganisations_thenForbidden(Optional<TeamMember> regulatorTeamMember)
+      throws Exception {
+    givenRegulatorTeamMember(regulatorTeamMember);
+
+    mockMvc.perform(
+            get(ReverseRouter.route(on(TeamManagementController.class).renderNewIndustryTeamForm(new NewTeamForm())))
+                .with(authenticatedScapUser()))
+        .andExpect(status().isForbidden());
+  }
+
+  @ParameterizedTest
+  @MethodSource("usersWithoutRegulatorManageOrganisations")
+  void addNewIndustryTeam_userNotRegulatorWithManageOrganisations_thenForbidden(Optional<TeamMember> regulatorTeamMember)
+      throws Exception {
+    var form = new NewTeamForm();
+    form.setOrganisationGroupId("10000");
+
+    givenRegulatorTeamMember(regulatorTeamMember);
+
+    mockMvc.perform(
+            post(ReverseRouter.route(on(TeamManagementController.class).addNewIndustryTeam(form, emptyBindingResult())))
+                .flashAttr("form", form)
+                .with(csrf())
+                .with(authenticatedScapUser()))
+        .andExpect(status().isForbidden());
+
+    verify(teamService, never()).createTeam(any(), anyInt());
+    verify(energyPortalAccountsMessagePublishingService, never()).publishTeam(any());
+  }
+
+  @ParameterizedTest
+  @MethodSource("usersWithoutRegulatorManageOrganisations")
+  void renderArchiveTeamConfirmation_userNotRegulatorWithManageOrganisations_thenForbidden(
+      Optional<TeamMember> regulatorTeamMember) throws Exception {
     var teamId = new TeamId(new UUID(1, 1));
 
-    when(teamMemberService.getAllPermissionsForUser(testUser)).thenReturn(List.of(RolePermission.GRANT_ROLES));
-    doReturn(testUser).when(userDetailService).getUserDetail();
+    givenRegulatorTeamMember(regulatorTeamMember);
 
     mockMvc.perform(
         get(ReverseRouter.route(on(TeamManagementController.class).renderArchiveTeamConfirmation(teamId)))
-            .with(csrf())
             .with(authenticatedScapUser()))
-        .andExpect(status().is4xxClientError());
+        .andExpect(status().isForbidden());
+  }
+
+  @ParameterizedTest
+  @MethodSource("usersWithoutRegulatorManageOrganisations")
+  void archiveTeam_userNotRegulatorWithManageOrganisations_thenForbidden(Optional<TeamMember> regulatorTeamMember)
+      throws Exception {
+    var teamId = new TeamId(new UUID(1, 1));
+
+    givenRegulatorTeamMember(regulatorTeamMember);
+
+    mockMvc.perform(
+            post(ReverseRouter.route(on(TeamManagementController.class).archiveTeam(teamId, null)))
+                .with(csrf())
+                .with(authenticatedScapUser()))
+        .andExpect(status().isForbidden());
+
+    verify(teamService, never()).archiveTeam(any());
   }
 
   @Test
   void archiveTeamConfirmation_userPermitted() throws Exception {
     var teamId = new TeamId(new UUID(1, 1));
+
+    givenUserIsRegulatorWithRole(RegulatorTeamRole.ORGANISATION_ACCESS_MANAGER);
 
     mockMvc.perform(
         get(ReverseRouter.route(on(TeamManagementController.class).renderArchiveTeamConfirmation(teamId)))
@@ -244,27 +318,14 @@ class TeamManagementControllerTest extends AbstractIndustryTeamControllerTest {
   }
 
   @Test
-  void renderArchiveTeamConfirmation_userNotPermittedReroute() throws Exception {
-    var teamId = new TeamId(new UUID(1, 1));
-
-    when(teamMemberService.getAllPermissionsForUser(testUser)).thenReturn(List.of(RolePermission.GRANT_ROLES));
-    doReturn(testUser).when(userDetailService).getUserDetail();
-
-    mockMvc.perform(
-            get(ReverseRouter.route(on(TeamManagementController.class).renderArchiveTeamConfirmation(teamId)))
-                .with(csrf())
-                .with(authenticatedScapUser()))
-        .andExpect(status().is4xxClientError());
-  }
-
-  @Test
   void archiveTeam_VerifyCalls() throws Exception {
     var teamId = new TeamId(new UUID(1, 1));
     var team = TeamTestUtil
         .Builder()
         .withId(teamId.uuid())
         .build();
-    when(teamService.getTeam(teamId)).thenReturn(team);
+    givenUserIsRegulatorWithRole(RegulatorTeamRole.ORGANISATION_ACCESS_MANAGER);
+    when(teamService.getIndustryTeam(teamId)).thenReturn(team);
 
     mockMvc.perform(
             post(ReverseRouter.route(on(TeamManagementController.class).archiveTeam(teamId, null)))
@@ -274,5 +335,56 @@ class TeamManagementControllerTest extends AbstractIndustryTeamControllerTest {
         .andExpect(redirectUrl("/permission-management"));
 
     verify(teamService).archiveTeam(team);
+  }
+
+  @Test
+  void renderArchiveTeamConfirmation_whenNotIndustryTeam_thenNotFound() throws Exception {
+    var teamId = new TeamId(new UUID(1, 1));
+    givenUserIsRegulatorWithRole(RegulatorTeamRole.ORGANISATION_ACCESS_MANAGER);
+    when(teamService.getIndustryTeam(teamId)).thenThrow(new ScapEntityNotFoundException("Not an industry team"));
+
+    mockMvc.perform(
+            get(ReverseRouter.route(on(TeamManagementController.class).renderArchiveTeamConfirmation(teamId)))
+                .with(authenticatedScapUser()))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void archiveTeam_whenNotIndustryTeam_thenNotFound() throws Exception {
+    var teamId = new TeamId(new UUID(1, 1));
+    givenUserIsRegulatorWithRole(RegulatorTeamRole.ORGANISATION_ACCESS_MANAGER);
+    when(teamService.getIndustryTeam(teamId)).thenThrow(new ScapEntityNotFoundException("Not an industry team"));
+
+    mockMvc.perform(
+            post(ReverseRouter.route(on(TeamManagementController.class).archiveTeam(teamId, null)))
+                .with(csrf())
+                .with(authenticatedScapUser()))
+        .andExpect(status().isNotFound());
+
+    verify(teamService, never()).archiveTeam(any());
+  }
+
+  /**
+   * The base test setup gives the user every permission across their teams, including MANAGE_ORGANISATIONS, so these
+   * cases also cover users who have MANAGE_ORGANISATIONS from an industry team.
+   */
+  private static Stream<Arguments> usersWithoutRegulatorManageOrganisations() {
+    return Stream.of(
+        Arguments.of(Optional.empty()),
+        Arguments.of(Optional.of(TeamMemberTestUtil.Builder().withRole(RegulatorTeamRole.ACCESS_MANAGER).build())),
+        Arguments.of(Optional.of(TeamMemberTestUtil.Builder().withRole(RegulatorTeamRole.SCAP_CASE_OFFICER).build())),
+        Arguments.of(Optional.of(TeamMemberTestUtil.Builder().withRole(RegulatorTeamRole.SCAP_VIEWER).build()))
+    );
+  }
+
+  private void givenUserIsRegulatorWithRole(RegulatorTeamRole role) {
+    givenRegulatorTeamMember(Optional.of(TeamMemberTestUtil.Builder().withRole(role).build()));
+  }
+
+  private void givenRegulatorTeamMember(Optional<TeamMember> regulatorTeamMember) {
+    var regulatorTeam = TeamTestUtil.Builder().withTeamType(TeamType.REGULATOR).build();
+    when(teamService.getRegulatorTeam()).thenReturn(regulatorTeam);
+    when(teamMemberService.findTeamMember(regulatorTeam, testUser.getWebUserAccountId()))
+        .thenReturn(regulatorTeamMember);
   }
 }

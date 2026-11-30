@@ -64,6 +64,14 @@ public class TeamService {
             "No team with ID %s found".formatted(teamId.uuid())
         ));
   }
+  
+  public Team getIndustryTeam(TeamId teamId) {
+    return findTeam(teamId)
+        .filter(team -> team.getTeamType() == TeamType.INDUSTRY)
+        .orElseThrow(() -> new ScapEntityNotFoundException(
+            "No industry team with ID %s found".formatted(teamId.uuid())
+        ));
+  }
 
   public List<TeamView> findTeamsByUser(ServiceUserDetail user) {
     List<Team> teams;

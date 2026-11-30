@@ -62,7 +62,7 @@ public class IndustryEditMemberController {
                                        @PathVariable("wuaId") WebUserAccountId wuaId) {
 
     var form = new TeamMemberRolesForm();
-    var team = teamService.getTeam(teamId);
+    var team = teamService.getIndustryTeam(teamId);
     var teamMember = teamMemberService.getTeamMember(team, wuaId);
     var userView = teamMemberViewService.getTeamMemberView(teamMember);
 
@@ -78,7 +78,7 @@ public class IndustryEditMemberController {
                                  BindingResult bindingResult,
                                  RedirectAttributes redirectAttributes) {
 
-    var team = teamService.getTeam(teamId);
+    var team = teamService.getIndustryTeam(teamId);
     var teamMember = teamMemberService.getTeamMember(team, wuaId);
     var userView = teamMemberViewService.getTeamMemberView(teamMember);
 
