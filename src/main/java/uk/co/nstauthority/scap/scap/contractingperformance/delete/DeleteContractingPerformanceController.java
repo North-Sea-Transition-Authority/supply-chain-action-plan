@@ -23,7 +23,6 @@ import uk.co.nstauthority.scap.scap.contractingperformance.summary.ContractingPe
 import uk.co.nstauthority.scap.scap.detail.ScapDetailService;
 import uk.co.nstauthority.scap.scap.detail.ScapDetailStatus;
 import uk.co.nstauthority.scap.scap.scap.ScapId;
-import uk.co.nstauthority.scap.scap.scap.ScapService;
 import uk.co.nstauthority.scap.scap.summary.contractingperformance.ContractingPerformanceSummaryViewService;
 import uk.co.nstauthority.scap.util.NotificationBannerUtils;
 
@@ -33,19 +32,16 @@ import uk.co.nstauthority.scap.util.NotificationBannerUtils;
 @ScapHasStatus(permittedStatuses = ScapDetailStatus.DRAFT)
 public class DeleteContractingPerformanceController {
 
-  private final ScapService scapService;
   private final ScapDetailService scapDetailService;
   private final ContractingPerformanceOverviewService contractingPerformanceOverviewService;
   private final ContractingPerformanceService contractingPerformanceService;
   private final ContractingPerformanceSummaryViewService contractingPerformanceSummaryViewService;
 
   @Autowired
-  DeleteContractingPerformanceController(ScapService scapService,
-                                         ScapDetailService scapDetailService,
+  DeleteContractingPerformanceController(ScapDetailService scapDetailService,
                                          ContractingPerformanceOverviewService contractingPerformanceOverviewService,
                                          ContractingPerformanceService contractingPerformanceService,
                                          ContractingPerformanceSummaryViewService contractingPerformanceSummaryViewService) {
-    this.scapService = scapService;
     this.scapDetailService = scapDetailService;
     this.contractingPerformanceOverviewService = contractingPerformanceOverviewService;
     this.contractingPerformanceService = contractingPerformanceService;
@@ -73,12 +69,11 @@ public class DeleteContractingPerformanceController {
                                                        @PathVariable("contractingPerformanceId")
                                                        Integer contractingPerformanceId,
                                                        RedirectAttributes redirectAttributes) {
-    var scap = scapService.getScapById(scapId);
-    var scapDetail = scapDetailService.getLatestByScap(scap);
+    var scapDetail = scapDetailService.getLatestByScapIdAndStatus(scapId, ScapDetailStatus.DRAFT);
     var contractingPerformanceOverview = contractingPerformanceOverviewService
         .getByScapDetail(scapDetail);
 
-    var contractingPerformance = contractingPerformanceService.getById(contractingPerformanceId);
+    var contractingPerformance = contractingPerformanceService.getById(contractingPerformanceId, scapDetail);
     contractingPerformanceService.deleteContractingPerformance(contractingPerformance);
     NotificationBannerUtils.successBannerRedirect(
         "Deleted contracting performance for \"%s\" successfully"

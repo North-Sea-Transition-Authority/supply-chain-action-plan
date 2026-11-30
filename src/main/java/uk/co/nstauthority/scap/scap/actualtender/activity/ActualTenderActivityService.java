@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.scap.RemunerationModel;
 import uk.co.nstauthority.scap.scap.actualtender.ActualTender;
+import uk.co.nstauthority.scap.scap.detail.ScapDetail;
 
 @Service
 public class ActualTenderActivityService {
@@ -26,6 +27,14 @@ public class ActualTenderActivityService {
     return actualTenderActivityRepository.findById(id).orElseThrow(
         () -> new ScapEntityNotFoundException(
             String.format("Could not find actual tender activity with ID [%s]", id))
+    );
+  }
+
+  // Get the specified activity only if it's linked to the specified SCAP
+  public ActualTenderActivity getById(Integer id, ScapDetail scapDetail) {
+    return actualTenderActivityRepository.findByIdAndActualTender_ScapDetail(id, scapDetail).orElseThrow(
+        () -> new ScapEntityNotFoundException(
+            "Could not find actual tender activity with ID [%s] for SCAP detail [%s]".formatted(id, scapDetail.getId()))
     );
   }
 

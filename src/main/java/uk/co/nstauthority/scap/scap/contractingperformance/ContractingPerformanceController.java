@@ -113,13 +113,12 @@ public class ContractingPerformanceController {
   public ModelAndView renderExistingContractingPerformanceForm(@PathVariable("scapId") ScapId scapId,
                                                                @PathVariable("contractingPerformanceId")
                                                                Integer contractingPerformanceId) {
-    var scap = scapService.getScapById(scapId);
-    var scapDetail = scapDetailService.getLatestByScap(scap);
+    var scapDetail = scapDetailService.getLatestByScapIdAndStatus(scapId, ScapDetailStatus.DRAFT);
     var actualTender = actualTenderService.findByScapDetail(scapDetail);
     var contractedActivities = actualTender
         .map(actualTenderActivityService::getActivitiesWithContractAwarded)
         .orElse(Collections.emptyList());
-    var contractingPerformance = contractingPerformanceService.getById(contractingPerformanceId);
+    var contractingPerformance = contractingPerformanceService.getById(contractingPerformanceId, scapDetail);
 
     var form = contractingPerformanceFormService.getForm(contractingPerformance);
 
@@ -137,13 +136,12 @@ public class ContractingPerformanceController {
                                                              Integer contractingPerformanceId,
                                                              @ModelAttribute("form") ContractingPerformanceForm form,
                                                              BindingResult bindingResult) {
-    var scap = scapService.getScapById(scapId);
-    var scapDetail = scapDetailService.getLatestByScap(scap);
+    var scapDetail = scapDetailService.getLatestByScapIdAndStatus(scapId, ScapDetailStatus.DRAFT);
     var actualTender = actualTenderService.findByScapDetail(scapDetail);
     var contractedActivities = actualTender
         .map(actualTenderActivityService::getActivitiesWithContractAwarded)
         .orElse(Collections.emptyList());
-    var contractingPerformance = contractingPerformanceService.getById(contractingPerformanceId);
+    var contractingPerformance = contractingPerformanceService.getById(contractingPerformanceId, scapDetail);
 
     var scopeTitlesMap = getScopeTitlesMapWithCurrent(contractedActivities, contractingPerformance);
 

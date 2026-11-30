@@ -24,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.scap.actualtender.activity.ActualTenderActivity;
 import uk.co.nstauthority.scap.scap.actualtender.activity.ActualTenderActivityService;
+import uk.co.nstauthority.scap.scap.detail.ScapDetail;
 
 @SuppressWarnings("OptionalGetWithoutIsPresent")
 @ExtendWith(MockitoExtension.class)
@@ -45,23 +46,27 @@ class ContractingPerformanceServiceTest {
   void getById_IsFound_VerifyCallsRepository() {
     var contractingPerformanceId = 51;
     var contractingPerformance = new ContractingPerformance(contractingPerformanceId);
+    var scapDetail = new ScapDetail(1);
 
-    when(contractingPerformanceRepository.findById(contractingPerformanceId))
+    when(contractingPerformanceRepository
+        .findByIdAndContractingPerformanceOverview_ScapDetail(contractingPerformanceId, scapDetail))
         .thenReturn(Optional.of(contractingPerformance));
 
-    var returnedContractingPerformance = contractingPerformanceService.getById(contractingPerformanceId);
+    var returnedContractingPerformance = contractingPerformanceService.getById(contractingPerformanceId, scapDetail);
 
     assertThat(returnedContractingPerformance).isEqualTo(contractingPerformance);
   }
 
   @Test
-  void getById_NotFound_AssertThrows() {
+  void getById_NotOnScapDetail_AssertThrows() {
     var contractingPerformanceId = 51;
+    var scapDetail = new ScapDetail(1);
 
-    when(contractingPerformanceRepository.findById(contractingPerformanceId))
+    when(contractingPerformanceRepository
+        .findByIdAndContractingPerformanceOverview_ScapDetail(contractingPerformanceId, scapDetail))
         .thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> contractingPerformanceService.getById(contractingPerformanceId))
+    assertThatThrownBy(() -> contractingPerformanceService.getById(contractingPerformanceId, scapDetail))
         .isInstanceOf(ScapEntityNotFoundException.class);
   }
 

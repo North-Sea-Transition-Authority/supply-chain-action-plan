@@ -1,5 +1,7 @@
 package uk.co.nstauthority.scap.scap.contractingperformance.delete;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -21,6 +23,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import uk.co.nstauthority.scap.AbstractScapSubmitterControllerTest;
+import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.scap.RemunerationModel;
 import uk.co.nstauthority.scap.scap.actualtender.activity.ActualTenderActivity;
@@ -100,7 +103,7 @@ class DeleteContractingPerformanceControllerTest extends AbstractScapSubmitterCo
 
     when(contractingPerformanceOverviewService.getByScapDetail(scapDetail))
         .thenReturn(contractingPerformanceOverview);
-    when(contractingPerformanceService.getById(contractingPerformanceId)).thenReturn(contractingPerformance);
+    when(contractingPerformanceService.getById(contractingPerformanceId, scapDetail)).thenReturn(contractingPerformance);
     when(contractingPerformanceService.hasContractingPerformance(contractingPerformanceOverview)).thenReturn(false);
 
     mockMvc.perform(post(
@@ -126,7 +129,7 @@ class DeleteContractingPerformanceControllerTest extends AbstractScapSubmitterCo
 
     when(contractingPerformanceOverviewService.getByScapDetail(scapDetail))
         .thenReturn(contractingPerformanceOverview);
-    when(contractingPerformanceService.getById(contractingPerformanceId)).thenReturn(contractingPerformance);
+    when(contractingPerformanceService.getById(contractingPerformanceId, scapDetail)).thenReturn(contractingPerformance);
     when(contractingPerformanceService.hasContractingPerformance(contractingPerformanceOverview)).thenReturn(true);
 
     mockMvc.perform(post(
@@ -137,5 +140,24 @@ class DeleteContractingPerformanceControllerTest extends AbstractScapSubmitterCo
         .andExpect(ControllerTestingUtil.redirectUrl(expectedRedirectUrl));
 
     verify(contractingPerformanceService).deleteContractingPerformance(contractingPerformance);
+  }
+
+  private static final Integer OTHER_SCAPS_CONTRACTING_PERFORMANCE_ID = 9999;
+
+  private void givenOtherScapsChildRecord() {
+    when(contractingPerformanceService.getById(OTHER_SCAPS_CONTRACTING_PERFORMANCE_ID, scapDetail))
+        .thenThrow(new ScapEntityNotFoundException("Contracting performance is not on this SCAP"));
+  }
+
+  @Test
+  void saveDeleteContractingPerformance_whenNotOnThisScap_thenNotFound() throws Exception {
+    givenOtherScapsChildRecord();
+
+    mockMvc.perform(post(ReverseRouter.route(on(DeleteContractingPerformanceController.class)
+        .saveDeleteContractingPerformance(SCAP_ID, OTHER_SCAPS_CONTRACTING_PERFORMANCE_ID, null)))
+            .with(csrf()))
+        .andExpect(status().isNotFound());
+
+    verify(contractingPerformanceService, never()).deleteContractingPerformance(any());
   }
 }

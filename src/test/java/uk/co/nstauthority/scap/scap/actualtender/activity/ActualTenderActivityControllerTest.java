@@ -30,6 +30,7 @@ import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import uk.co.nstauthority.scap.AbstractScapSubmitterControllerTest;
+import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.scap.RemunerationModel;
 import uk.co.nstauthority.scap.scap.actualtender.ActualTender;
@@ -188,7 +189,7 @@ class ActualTenderActivityControllerTest extends AbstractScapSubmitterController
     var invitationToTenderParticipants = List.of(participant);
     var form = new ActualTenderActivityForm();
 
-    when(actualTenderActivityService.getById(actualTenderActivity.getId()))
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail))
         .thenReturn(actualTenderActivity);
     when(invitationToTenderParticipantService.getInvitationToTenderParticipants(actualTenderActivity))
         .thenReturn(invitationToTenderParticipants);
@@ -220,7 +221,7 @@ class ActualTenderActivityControllerTest extends AbstractScapSubmitterController
     var invitationToTenderParticipants = List.of(participant);
     var form = new ActualTenderActivityForm();
 
-    when(actualTenderActivityService.getById(actualTenderActivity.getId()))
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail))
         .thenReturn(actualTenderActivity);
     when(invitationToTenderParticipantService.getInvitationToTenderParticipants(actualTenderActivity))
         .thenReturn(invitationToTenderParticipants);
@@ -255,7 +256,7 @@ class ActualTenderActivityControllerTest extends AbstractScapSubmitterController
 
     when(scapDetailService.getLatestByScap(scap)).thenReturn(scapDetail);
     when(actualTenderService.getByScapDetail(scapDetail)).thenReturn(actualTender);
-    when(actualTenderActivityService.getById(actualTenderActivity.getId())).thenReturn(actualTenderActivity);
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail)).thenReturn(actualTenderActivity);
     when(actualTenderActivityFormService.validate(eq(form), any(BindingResult.class), eq(actualTender), eq(actualTenderActivity)))
         .thenReturn(bindingResultWithoutErrors);
 
@@ -280,7 +281,7 @@ class ActualTenderActivityControllerTest extends AbstractScapSubmitterController
         new FieldError("form", "testField", "test error message")
     );
 
-    when(actualTenderActivityService.getById(actualTenderActivity.getId()))
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail))
         .thenReturn(actualTenderActivity);
     when(actualTenderService.getByScapDetail(scapDetail)).thenReturn(actualTender);
     when(actualTenderActivityFormService.validate(eq(form), any(BindingResult.class), eq(actualTender), eq(actualTenderActivity)))
@@ -306,6 +307,34 @@ class ActualTenderActivityControllerTest extends AbstractScapSubmitterController
         .andExpect(model().attribute("scopeTitleMaxLength",
             ActualTenderActivityFormValidator.MAX_SCOPE_TITLE_LENGTH.toString()))
         .andExpect(model().attribute(ActualTenderActivityController.PRESELECTED_ITT_PARTICIPANTS_OBJECT, Collections.emptyList()));
+
+    verify(updateActualTenderActivityService, never()).updateActualTenderActivity(any(), any());
+  }
+
+  private static final Integer OTHER_SCAPS_ACTIVITY_ID = 9999;
+
+  private void givenOtherScapsChildRecord() {
+    when(actualTenderActivityService.getById(OTHER_SCAPS_ACTIVITY_ID, scapDetail))
+        .thenThrow(new ScapEntityNotFoundException("Activity is not on this SCAP"));
+  }
+
+  @Test
+  void renderExistingActualTenderActivityForm_whenNotOnThisScap_thenNotFound() throws Exception {
+    givenOtherScapsChildRecord();
+
+    mockMvc.perform(get(ReverseRouter.route(on(ActualTenderActivityController.class)
+        .renderExistingActualTenderActivityForm(SCAP_ID, OTHER_SCAPS_ACTIVITY_ID))))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void saveExistingActualTenderActivityForm_whenNotOnThisScap_thenNotFound() throws Exception {
+    givenOtherScapsChildRecord();
+
+    mockMvc.perform(post(ReverseRouter.route(on(ActualTenderActivityController.class)
+        .saveExistingActualTenderActivityForm(SCAP_ID, OTHER_SCAPS_ACTIVITY_ID, null, emptyBindingResult())))
+            .with(csrf()))
+        .andExpect(status().isNotFound());
 
     verify(updateActualTenderActivityService, never()).updateActualTenderActivity(any(), any());
   }

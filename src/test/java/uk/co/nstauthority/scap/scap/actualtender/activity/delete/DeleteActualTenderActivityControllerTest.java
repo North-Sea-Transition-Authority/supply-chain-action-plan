@@ -1,5 +1,7 @@
 package uk.co.nstauthority.scap.scap.actualtender.activity.delete;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -21,6 +23,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import uk.co.nstauthority.scap.AbstractScapSubmitterControllerTest;
+import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.scap.RemunerationModel;
 import uk.co.nstauthority.scap.scap.actualtender.ActualTender;
@@ -83,8 +86,7 @@ class DeleteActualTenderActivityControllerTest extends AbstractScapSubmitterCont
         true
     );
 
-    when(scapService.getScapById(scap.getId())).thenReturn(scap);
-    when(actualTenderActivityService.getById(actualTenderActivity.getId())).thenReturn(actualTenderActivity);
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail)).thenReturn(actualTenderActivity);
     when(actualTenderSummaryViewService.getSingleViewByActualTenderActivity(actualTenderActivity, scap.getScapId()))
         .thenReturn(actualTenderSummaryView);
 
@@ -117,8 +119,7 @@ class DeleteActualTenderActivityControllerTest extends AbstractScapSubmitterCont
         true
     );
 
-    when(scapService.getScapById(scap.getId())).thenReturn(scap);
-    when(actualTenderActivityService.getById(actualTenderActivity.getId())).thenReturn(actualTenderActivity);
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail)).thenReturn(actualTenderActivity);
     when(actualTenderSummaryViewService.getSingleViewByActualTenderActivity(actualTenderActivity, scap.getScapId()))
         .thenReturn(actualTenderSummaryView);
     when(contractingPerformanceService.hasContractingPerformance(actualTenderActivity)).thenReturn(true);
@@ -141,9 +142,8 @@ class DeleteActualTenderActivityControllerTest extends AbstractScapSubmitterCont
         .renderActualTenderSummary(scap.getScapId()));
     var actualTender = new ActualTender();
 
-    when(scapService.getScapById(scap.getId())).thenReturn(scap);
     when(actualTenderService.getByScapDetail(scapDetail)).thenReturn(actualTender);
-    when(actualTenderActivityService.getById(actualTenderActivity.getId())).thenReturn(actualTenderActivity);
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail)).thenReturn(actualTenderActivity);
     when(actualTenderActivityService.hasActualTenderActivity(actualTender)).thenReturn(true);
 
     mockMvc.perform(post(
@@ -162,9 +162,8 @@ class DeleteActualTenderActivityControllerTest extends AbstractScapSubmitterCont
         .renderHasActualTenderForm(scap.getScapId()));
     var actualTender = new ActualTender();
 
-    when(scapService.getScapById(scap.getId())).thenReturn(scap);
     when(actualTenderService.getByScapDetail(scapDetail)).thenReturn(actualTender);
-    when(actualTenderActivityService.getById(actualTenderActivity.getId())).thenReturn(actualTenderActivity);
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail)).thenReturn(actualTenderActivity);
     when(actualTenderActivityService.hasActualTenderActivity(actualTender)).thenReturn(false);
 
     mockMvc.perform(post(
@@ -176,5 +175,33 @@ class DeleteActualTenderActivityControllerTest extends AbstractScapSubmitterCont
 
     verify(deleteActualTenderActivityService).deleteActualTenderActivity(actualTenderActivity);
     verify(actualTenderService).updateHasMoreActualTenders(actualTender, null);
+  }
+
+  private static final Integer OTHER_SCAPS_ACTIVITY_ID = 9999;
+
+  private void givenOtherScapsChildRecord() {
+    when(actualTenderActivityService.getById(OTHER_SCAPS_ACTIVITY_ID, scapDetail))
+        .thenThrow(new ScapEntityNotFoundException("Activity is not on this SCAP"));
+  }
+
+  @Test
+  void renderDeleteActualTenderActivityConfirmation_whenNotOnThisScap_thenNotFound() throws Exception {
+    givenOtherScapsChildRecord();
+
+    mockMvc.perform(get(ReverseRouter.route(on(DeleteActualTenderActivityController.class)
+        .renderDeleteActualTenderActivityConfirmation(SCAP_ID, OTHER_SCAPS_ACTIVITY_ID))))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void submitDeleteActualTenderActivity_whenNotOnThisScap_thenNotFound() throws Exception {
+    givenOtherScapsChildRecord();
+
+    mockMvc.perform(post(ReverseRouter.route(on(DeleteActualTenderActivityController.class)
+        .submitDeleteActualTenderActivity(SCAP_ID, OTHER_SCAPS_ACTIVITY_ID, null)))
+            .with(csrf()))
+        .andExpect(status().isNotFound());
+
+    verify(deleteActualTenderActivityService, never()).deleteActualTenderActivity(any());
   }
 }

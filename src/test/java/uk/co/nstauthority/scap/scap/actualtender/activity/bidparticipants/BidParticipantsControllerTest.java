@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
+import static uk.co.nstauthority.scap.mvc.ReverseRouter.emptyBindingResult;
 
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import uk.co.nstauthority.scap.AbstractScapSubmitterControllerTest;
+import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.scap.actualtender.ActualTenderControllerRedirectionServiceTestConfig;
 import uk.co.nstauthority.scap.scap.actualtender.activity.ActualTenderActivity;
@@ -69,8 +71,7 @@ class BidParticipantsControllerTest extends AbstractScapSubmitterControllerTest 
 
   @Test
   void renderBidParticipantsForm() throws Exception {
-    when(scapService.getScapById(scap.getId())).thenReturn(scap);
-    when(actualTenderActivityService.getById(actualTenderActivity.getId())).thenReturn(actualTenderActivity);
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail)).thenReturn(actualTenderActivity);
     when(invitationToTenderParticipantService.getInvitationToTenderParticipants(actualTenderActivity))
         .thenReturn(invitationToTenderParticipants);
 
@@ -94,8 +95,7 @@ class BidParticipantsControllerTest extends AbstractScapSubmitterControllerTest 
     var expectedRedirectUrl = ReverseRouter.route(on(ActualTenderSummaryController.class)
         .renderActualTenderSummary(scap.getScapId()));
 
-    when(scapService.getScapById(scap.getId())).thenReturn(scap);
-    when(actualTenderActivityService.getById(actualTenderActivity.getId())).thenReturn(actualTenderActivity);
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail)).thenReturn(actualTenderActivity);
     when(invitationToTenderParticipantService.getInvitationToTenderParticipants(actualTenderActivity))
         .thenReturn(invitationToTenderParticipants);
     when(bidParticipantsFormService.validate(eq(form), any(BindingResult.class), eq(invitationToTenderParticipants)))
@@ -121,8 +121,7 @@ class BidParticipantsControllerTest extends AbstractScapSubmitterControllerTest 
     var expectedRedirectUrl = ReverseRouter.route(on(AwardedContractController.class)
         .renderAwardedContractForm(scap.getScapId(), actualTenderActivity.getId()));
 
-    when(scapService.getScapById(scap.getId())).thenReturn(scap);
-    when(actualTenderActivityService.getById(actualTenderActivity.getId())).thenReturn(actualTenderActivity);
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail)).thenReturn(actualTenderActivity);
     when(invitationToTenderParticipantService.getInvitationToTenderParticipants(actualTenderActivity))
         .thenReturn(invitationToTenderParticipants);
     when(bidParticipantsFormService.validate(eq(form), any(BindingResult.class), eq(invitationToTenderParticipants)))
@@ -146,8 +145,7 @@ class BidParticipantsControllerTest extends AbstractScapSubmitterControllerTest 
     var bindingResult = new BeanPropertyBindingResult(form, "form");
     bindingResult.addError(new FieldError("form", "testField", "Test validation error"));
 
-    when(scapService.getScapById(scap.getId())).thenReturn(scap);
-    when(actualTenderActivityService.getById(actualTenderActivity.getId())).thenReturn(actualTenderActivity);
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail)).thenReturn(actualTenderActivity);
     when(invitationToTenderParticipantService.getInvitationToTenderParticipants(actualTenderActivity))
         .thenReturn(invitationToTenderParticipants);
     when(bidParticipantsFormService.validate(eq(form), any(BindingResult.class), eq(invitationToTenderParticipants)))
@@ -166,6 +164,34 @@ class BidParticipantsControllerTest extends AbstractScapSubmitterControllerTest 
         .andExpect(model().attribute("bidParticipantCheckboxes",
             BidParticipantsFormService.getBidParticipantsCheckboxes(invitationToTenderParticipants)))
         .andExpect(model().attributeExists("errorList"));
+
+    verify(invitationToTenderParticipantService, never()).updateBidParticipants(any(), any());
+  }
+
+  private static final Integer OTHER_SCAPS_ACTIVITY_ID = 9999;
+
+  private void givenOtherScapsChildRecord() {
+    when(actualTenderActivityService.getById(OTHER_SCAPS_ACTIVITY_ID, scapDetail))
+        .thenThrow(new ScapEntityNotFoundException("Activity is not on this SCAP"));
+  }
+
+  @Test
+  void renderBidParticipantsForm_whenNotOnThisScap_thenNotFound() throws Exception {
+    givenOtherScapsChildRecord();
+
+    mockMvc.perform(get(ReverseRouter.route(on(BidParticipantsController.class)
+        .renderBidParticipantsForm(SCAP_ID, OTHER_SCAPS_ACTIVITY_ID, null))))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void saveBidParticipantsForm_whenNotOnThisScap_thenNotFound() throws Exception {
+    givenOtherScapsChildRecord();
+
+    mockMvc.perform(post(ReverseRouter.route(on(BidParticipantsController.class)
+        .saveBidParticipantsForm(SCAP_ID, OTHER_SCAPS_ACTIVITY_ID, null, emptyBindingResult())))
+            .with(csrf()))
+        .andExpect(status().isNotFound());
 
     verify(invitationToTenderParticipantService, never()).updateBidParticipants(any(), any());
   }

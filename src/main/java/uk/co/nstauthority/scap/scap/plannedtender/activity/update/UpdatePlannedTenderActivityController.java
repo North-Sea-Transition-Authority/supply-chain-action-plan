@@ -17,13 +17,13 @@ import uk.co.nstauthority.scap.endpointvalidation.annotations.ScapHasStatus;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.permissionmanagement.RolePermission;
 import uk.co.nstauthority.scap.scap.RemunerationModel;
+import uk.co.nstauthority.scap.scap.detail.ScapDetailService;
 import uk.co.nstauthority.scap.scap.detail.ScapDetailStatus;
 import uk.co.nstauthority.scap.scap.plannedtender.PlannedTenderController;
 import uk.co.nstauthority.scap.scap.plannedtender.activity.PlannedTenderActivityForm;
 import uk.co.nstauthority.scap.scap.plannedtender.activity.PlannedTenderActivityFormService;
 import uk.co.nstauthority.scap.scap.plannedtender.activity.PlannedTenderActivityService;
 import uk.co.nstauthority.scap.scap.scap.ScapId;
-import uk.co.nstauthority.scap.scap.scap.ScapService;
 
 @Controller
 @RequestMapping("{scapId}/planned-tender/{plannedTenderDetailId}/update")
@@ -31,17 +31,17 @@ import uk.co.nstauthority.scap.scap.scap.ScapService;
 @ScapHasStatus(permittedStatuses = ScapDetailStatus.DRAFT)
 public class UpdatePlannedTenderActivityController {
 
-  private final ScapService scapService;
+  private final ScapDetailService scapDetailService;
   private final PlannedTenderActivityService plannedTenderActivityService;
   private final PlannedTenderActivityFormService plannedTenderActivityFormService;
   private final ControllerHelperService controllerHelperService;
 
   @Autowired
-  UpdatePlannedTenderActivityController(ScapService scapService,
+  UpdatePlannedTenderActivityController(ScapDetailService scapDetailService,
                                         PlannedTenderActivityService plannedTenderActivityService,
                                         PlannedTenderActivityFormService plannedTenderActivityFormService,
                                         ControllerHelperService controllerHelperService) {
-    this.scapService = scapService;
+    this.scapDetailService = scapDetailService;
     this.plannedTenderActivityService = plannedTenderActivityService;
     this.plannedTenderActivityFormService = plannedTenderActivityFormService;
     this.controllerHelperService = controllerHelperService;
@@ -50,8 +50,8 @@ public class UpdatePlannedTenderActivityController {
   @GetMapping
   public ModelAndView renderUpdatePlannedTenderDetail(@PathVariable("scapId") ScapId scapId,
                                                       @PathVariable("plannedTenderDetailId") Integer plannedTenderDetailId) {
-    scapService.getScapById(scapId);
-    var plannedTenderDetail = plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetailId);
+    var scapDetail = scapDetailService.getLatestByScapIdAndStatus(scapId, ScapDetailStatus.DRAFT);
+    var plannedTenderDetail = plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetailId, scapDetail);
     var form = plannedTenderActivityFormService.getForm(plannedTenderDetail);
 
     return plannedTenderDetailFormModelAndView(scapId, form);
@@ -62,8 +62,8 @@ public class UpdatePlannedTenderActivityController {
                                                     @PathVariable("plannedTenderDetailId") Integer plannedTenderDetailId,
                                                     @ModelAttribute("form") PlannedTenderActivityForm form,
                                                     BindingResult bindingResult) {
-    scapService.getScapById(scapId);
-    var plannedTenderDetail = plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetailId);
+    var scapDetail = scapDetailService.getLatestByScapIdAndStatus(scapId, ScapDetailStatus.DRAFT);
+    var plannedTenderDetail = plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetailId, scapDetail);
 
     bindingResult = plannedTenderActivityFormService.validate(bindingResult, form);
 

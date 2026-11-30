@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.scap.actualtender.activity.ActualTenderActivity;
 import uk.co.nstauthority.scap.scap.actualtender.activity.ActualTenderActivityService;
+import uk.co.nstauthority.scap.scap.detail.ScapDetail;
 
 @Service
 public class ContractingPerformanceService {
@@ -33,10 +34,12 @@ public class ContractingPerformanceService {
     return contractingPerformanceRepository.existsByActualTenderActivity(actualTenderActivity);
   }
 
-  public ContractingPerformance getById(Integer contractingPerformanceId) {
-    return contractingPerformanceRepository.findById(contractingPerformanceId)
+  public ContractingPerformance getById(Integer contractingPerformanceId, ScapDetail scapDetail) {
+    return contractingPerformanceRepository
+        .findByIdAndContractingPerformanceOverview_ScapDetail(contractingPerformanceId, scapDetail)
         .orElseThrow(() -> new ScapEntityNotFoundException(
-            "Could not find ContractingPerformance with ID [%s]".formatted(contractingPerformanceId)));
+            "Could not find ContractingPerformance with ID [%s] for SCAP detail [%s]"
+                .formatted(contractingPerformanceId, scapDetail.getId())));
   }
 
   public List<ContractingPerformance> getAllByActualTenderActivities(List<ActualTenderActivity> activities) {

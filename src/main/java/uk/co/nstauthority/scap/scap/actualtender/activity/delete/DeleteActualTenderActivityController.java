@@ -24,7 +24,6 @@ import uk.co.nstauthority.scap.scap.contractingperformance.ContractingPerformanc
 import uk.co.nstauthority.scap.scap.detail.ScapDetailService;
 import uk.co.nstauthority.scap.scap.detail.ScapDetailStatus;
 import uk.co.nstauthority.scap.scap.scap.ScapId;
-import uk.co.nstauthority.scap.scap.scap.ScapService;
 import uk.co.nstauthority.scap.scap.summary.actualtender.ActualTenderSummaryViewService;
 import uk.co.nstauthority.scap.util.NotificationBannerUtils;
 
@@ -37,7 +36,6 @@ public class DeleteActualTenderActivityController {
   static final String DELETES_CONTRACTING_PERFORMANCE_WARNING =
       "This actual tendering activity has associated contracting performance. " +
       "The related contracting performance information will also be deleted.";
-  private final ScapService scapService;
   private final ScapDetailService scapDetailService;
   private final ActualTenderService actualTenderService;
   private final ActualTenderActivityService actualTenderActivityService;
@@ -47,14 +45,13 @@ public class DeleteActualTenderActivityController {
   private final ContractingPerformanceService contractingPerformanceService;
 
   @Autowired
-  DeleteActualTenderActivityController(ScapService scapService, ScapDetailService scapDetailService,
+  DeleteActualTenderActivityController(ScapDetailService scapDetailService,
                                        ActualTenderService actualTenderService,
                                        ActualTenderActivityService actualTenderActivityService,
                                        ActualTenderSummaryViewService actualTenderSummaryViewService,
                                        DeleteActualTenderActivityService deleteActualTenderActivityService,
                                        ActualTenderControllerRedirectionService actualTenderControllerRedirectionService,
                                        ContractingPerformanceService contractingPerformanceService) {
-    this.scapService = scapService;
     this.scapDetailService = scapDetailService;
     this.actualTenderService = actualTenderService;
     this.actualTenderActivityService = actualTenderActivityService;
@@ -67,8 +64,8 @@ public class DeleteActualTenderActivityController {
   @GetMapping
   public ModelAndView renderDeleteActualTenderActivityConfirmation(@PathVariable("scapId") ScapId scapId,
                                                                    @PathVariable("activityId") Integer activityId) {
-    scapService.getScapById(scapId);
-    var actualTenderActivity = actualTenderActivityService.getById(activityId);
+    var scapDetail = scapDetailService.getLatestByScapIdAndStatus(scapId, ScapDetailStatus.DRAFT);
+    var actualTenderActivity = actualTenderActivityService.getById(activityId, scapDetail);
     var actualTenderActivityView = actualTenderSummaryViewService
         .getSingleViewByActualTenderActivity(actualTenderActivity, scapId);
 
@@ -85,10 +82,9 @@ public class DeleteActualTenderActivityController {
   public ModelAndView submitDeleteActualTenderActivity(@PathVariable("scapId") ScapId scapId,
                                                        @PathVariable("activityId") Integer activityId,
                                                        RedirectAttributes redirectAttributes) {
-    var scap = scapService.getScapById(scapId);
-    var scapDetail = scapDetailService.getLatestByScap(scap);
+    var scapDetail = scapDetailService.getLatestByScapIdAndStatus(scapId, ScapDetailStatus.DRAFT);
     var actualTender = actualTenderService.getByScapDetail(scapDetail);
-    var actualTenderActivity = actualTenderActivityService.getById(activityId);
+    var actualTenderActivity = actualTenderActivityService.getById(activityId, scapDetail);
     deleteActualTenderActivityService.deleteActualTenderActivity(actualTenderActivity);
 
     NotificationBannerUtils.successBannerRedirect(

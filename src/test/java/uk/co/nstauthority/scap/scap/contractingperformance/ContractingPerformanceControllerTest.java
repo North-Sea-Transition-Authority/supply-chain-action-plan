@@ -30,6 +30,7 @@ import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import uk.co.nstauthority.scap.AbstractScapSubmitterControllerTest;
+import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.scap.actualtender.ActualTender;
 import uk.co.nstauthority.scap.scap.actualtender.ActualTenderService;
@@ -248,7 +249,7 @@ class ContractingPerformanceControllerTest extends AbstractScapSubmitterControll
     when(scapService.getScapById(SCAP_ID)).thenReturn(scap);
     when(actualTenderService.findByScapDetail(scapDetail)).thenReturn(Optional.of(actualTender));
     when(actualTenderActivityService.getActivitiesWithContractAwarded(actualTender)).thenReturn(activities);
-    when(contractingPerformanceService.getById(contractingPerformanceId)).thenReturn(contractingPerformance);
+    when(contractingPerformanceService.getById(contractingPerformanceId, scapDetail)).thenReturn(contractingPerformance);
     when(contractingPerformanceService.getActivitiesWithoutContractingPerformancesWithCurrent(activities, contractingPerformance))
         .thenReturn(activities);
     when(contractingPerformanceFormService.getForm(contractingPerformance)).thenReturn(form);
@@ -282,7 +283,7 @@ class ContractingPerformanceControllerTest extends AbstractScapSubmitterControll
     when(actualTenderActivityService.getActivitiesWithContractAwarded(actualTender)).thenReturn(activities);
     when(contractingPerformanceOverviewService.getByScapDetail(scapDetail))
         .thenReturn(contractingPerformanceOverview);
-    when(contractingPerformanceService.getById(contractingPerformanceId)).thenReturn(contractingPerformance);
+    when(contractingPerformanceService.getById(contractingPerformanceId, scapDetail)).thenReturn(contractingPerformance);
     when(contractingPerformanceFormService.getScopeTitlesMap(activities)).thenReturn(scopeTitlesMap);
     when(contractingPerformanceFormService.validate(eq(form), any(BindingResult.class), eq(activities)))
         .thenReturn(bindingResultWithoutErrors);
@@ -315,7 +316,7 @@ class ContractingPerformanceControllerTest extends AbstractScapSubmitterControll
     when(actualTenderActivityService.getActivitiesWithContractAwarded(actualTender)).thenReturn(activities);
     when(contractingPerformanceOverviewService.getByScapDetail(scapDetail))
         .thenReturn(contractingPerformanceOverview);
-    when(contractingPerformanceService.getById(contractingPerformanceId)).thenReturn(contractingPerformance);
+    when(contractingPerformanceService.getById(contractingPerformanceId, scapDetail)).thenReturn(contractingPerformance);
     when(contractingPerformanceService.getActivitiesWithoutContractingPerformancesWithCurrent(activities, contractingPerformance))
         .thenReturn(activities);
     when(contractingPerformanceFormService.getScopeTitlesMap(activities)).thenReturn(scopeTitlesMap);
@@ -334,6 +335,34 @@ class ContractingPerformanceControllerTest extends AbstractScapSubmitterControll
         .andExpect(model().attribute("scopeTitlesMap", scopeTitlesMap))
         .andExpect(model().attribute("form", form))
         .andExpect(model().attributeExists("errorList"));
+
+    verify(contractingPerformanceService, never()).saveContractingPerformance(any(), any());
+  }
+
+  private static final Integer OTHER_SCAPS_CONTRACTING_PERFORMANCE_ID = 9999;
+
+  private void givenOtherScapsChildRecord() {
+    when(contractingPerformanceService.getById(OTHER_SCAPS_CONTRACTING_PERFORMANCE_ID, scapDetail))
+        .thenThrow(new ScapEntityNotFoundException("Contracting performance is not on this SCAP"));
+  }
+
+  @Test
+  void renderExistingContractingPerformanceForm_whenNotOnThisScap_thenNotFound() throws Exception {
+    givenOtherScapsChildRecord();
+
+    mockMvc.perform(get(ReverseRouter.route(on(ContractingPerformanceController.class)
+        .renderExistingContractingPerformanceForm(SCAP_ID, OTHER_SCAPS_CONTRACTING_PERFORMANCE_ID))))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void saveExistingContractingPerformanceForm_whenNotOnThisScap_thenNotFound() throws Exception {
+    givenOtherScapsChildRecord();
+
+    mockMvc.perform(post(ReverseRouter.route(on(ContractingPerformanceController.class)
+        .saveExistingContractingPerformanceForm(SCAP_ID, OTHER_SCAPS_CONTRACTING_PERFORMANCE_ID, null, emptyBindingResult())))
+            .with(csrf()))
+        .andExpect(status().isNotFound());
 
     verify(contractingPerformanceService, never()).saveContractingPerformance(any(), any());
   }

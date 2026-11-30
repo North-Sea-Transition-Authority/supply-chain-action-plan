@@ -4,8 +4,11 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.repository.CrudRepository;
 import uk.co.nstauthority.scap.scap.actualtender.ActualTender;
+import uk.co.nstauthority.scap.scap.detail.ScapDetail;
 
 interface ActualTenderActivityRepository extends CrudRepository<ActualTenderActivity, Integer> {
+
+  Optional<ActualTenderActivity> findByIdAndActualTender_ScapDetail(Integer id, ScapDetail scapDetail);
 
   List<ActualTenderActivity> findAllByActualTender(ActualTender actualTender);
 

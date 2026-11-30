@@ -22,9 +22,9 @@ import uk.co.nstauthority.scap.scap.actualtender.activity.ActualTenderActivityCo
 import uk.co.nstauthority.scap.scap.actualtender.activity.ActualTenderActivityService;
 import uk.co.nstauthority.scap.scap.actualtender.activity.InvitationToTenderParticipant;
 import uk.co.nstauthority.scap.scap.actualtender.activity.InvitationToTenderParticipantService;
+import uk.co.nstauthority.scap.scap.detail.ScapDetailService;
 import uk.co.nstauthority.scap.scap.detail.ScapDetailStatus;
 import uk.co.nstauthority.scap.scap.scap.ScapId;
-import uk.co.nstauthority.scap.scap.scap.ScapService;
 
 @Controller
 @RequestMapping("{scapId}/actual-tender/activity/{activityId}/bid-participants")
@@ -32,7 +32,7 @@ import uk.co.nstauthority.scap.scap.scap.ScapService;
 @ScapHasStatus(permittedStatuses = ScapDetailStatus.DRAFT)
 public class BidParticipantsController {
 
-  private final ScapService scapService;
+  private final ScapDetailService scapDetailService;
   private final ActualTenderActivityService actualTenderActivityService;
   private final BidParticipantsFormService bidParticipantsFormService;
   private final ControllerHelperService controllerHelperService;
@@ -40,13 +40,13 @@ public class BidParticipantsController {
   private final InvitationToTenderParticipantService invitationToTenderParticipantService;
 
   @Autowired
-  public BidParticipantsController(ScapService scapService,
+  public BidParticipantsController(ScapDetailService scapDetailService,
                                    ActualTenderActivityService actualTenderActivityService,
                                    BidParticipantsFormService bidParticipantsFormService,
                                    ControllerHelperService controllerHelperService,
                                    ActualTenderControllerRedirectionService actualTenderControllerRedirectionService,
                                    InvitationToTenderParticipantService invitationToTenderParticipantService) {
-    this.scapService = scapService;
+    this.scapDetailService = scapDetailService;
     this.actualTenderActivityService = actualTenderActivityService;
     this.bidParticipantsFormService = bidParticipantsFormService;
     this.controllerHelperService = controllerHelperService;
@@ -58,8 +58,8 @@ public class BidParticipantsController {
   public ModelAndView renderBidParticipantsForm(@PathVariable("scapId") ScapId scapId,
                                                 @PathVariable("activityId") Integer activityId,
                                                 @ModelAttribute("form") BidParticipantsForm form) {
-    scapService.getScapById(scapId);
-    var actualTenderDetail = actualTenderActivityService.getById(activityId);
+    var scapDetail = scapDetailService.getLatestByScapIdAndStatus(scapId, ScapDetailStatus.DRAFT);
+    var actualTenderDetail = actualTenderActivityService.getById(activityId, scapDetail);
     var invitationToTenderParticipants = invitationToTenderParticipantService
         .getInvitationToTenderParticipants(actualTenderDetail);
     var existingBidParticipants = InvitationToTenderParticipantService
@@ -74,8 +74,8 @@ public class BidParticipantsController {
                                               @PathVariable("activityId") Integer activityId,
                                               @ModelAttribute("form") BidParticipantsForm form,
                                               BindingResult bindingResult) {
-    scapService.getScapById(scapId);
-    var actualTenderDetail = actualTenderActivityService.getById(activityId);
+    var scapDetail = scapDetailService.getLatestByScapIdAndStatus(scapId, ScapDetailStatus.DRAFT);
+    var actualTenderDetail = actualTenderActivityService.getById(activityId, scapDetail);
     var invitationToTenderParticipants = invitationToTenderParticipantService
         .getInvitationToTenderParticipants(actualTenderDetail);
 

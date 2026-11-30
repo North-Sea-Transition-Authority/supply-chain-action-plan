@@ -116,8 +116,8 @@ public class ActualTenderActivityController {
   @GetMapping("/{activityId}")
   public ModelAndView renderExistingActualTenderActivityForm(@PathVariable("scapId") ScapId scapId,
                                                              @PathVariable("activityId") Integer activityId) {
-    scapService.getScapById(scapId);
-    var actualTenderActivity = actualTenderActivityService.getById(activityId);
+    var scapDetail = scapDetailService.getLatestByScapIdAndStatus(scapId, ScapDetailStatus.DRAFT);
+    var actualTenderActivity = actualTenderActivityService.getById(activityId, scapDetail);
     var invitationToTenderParticipants = invitationToTenderParticipantService
         .getInvitationToTenderParticipants(actualTenderActivity);
     var form = actualTenderActivityFormService
@@ -139,10 +139,9 @@ public class ActualTenderActivityController {
                                                            @PathVariable("activityId") Integer activityId,
                                                            @ModelAttribute("form") ActualTenderActivityForm form,
                                                            BindingResult bindingResult) {
-    var scap = scapService.getScapById(scapId);
-    var scapDetail = scapDetailService.getLatestByScap(scap);
+    var scapDetail = scapDetailService.getLatestByScapIdAndStatus(scapId, ScapDetailStatus.DRAFT);
     var actualTender = actualTenderService.getByScapDetail(scapDetail);
-    var actualTenderActivity = actualTenderActivityService.getById(activityId);
+    var actualTenderActivity = actualTenderActivityService.getById(activityId, scapDetail);
     var backLinkUrl = ReverseRouter.route(on(ActualTenderSummaryController.class).renderActualTenderSummary(scapId));
 
     bindingResult = actualTenderActivityFormService.validate(form, bindingResult, actualTender, actualTenderActivity);

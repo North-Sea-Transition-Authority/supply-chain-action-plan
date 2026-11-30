@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.scap.RemunerationModel;
+import uk.co.nstauthority.scap.scap.detail.ScapDetail;
 import uk.co.nstauthority.scap.scap.plannedtender.PlannedTender;
 
 @Service
@@ -37,10 +38,10 @@ public class PlannedTenderActivityService {
     return !getTenderDetailsByPlannedTender(plannedTender).isEmpty();
   }
 
-  public PlannedTenderActivity getPlannedTenderDetailById(Integer id) {
-    return plannedTenderActivityRepository.findById(id)
+  public PlannedTenderActivity getPlannedTenderDetailById(Integer id, ScapDetail scapDetail) {
+    return plannedTenderActivityRepository.findByIdAndPlannedTender_ScapDetail(id, scapDetail)
         .orElseThrow(() -> new ScapEntityNotFoundException(
-            String.format("Could not find Planned Tender Detail with id %d", id)
+            "Could not find Planned Tender Detail with id %d for SCAP detail %d".formatted(id, scapDetail.getId())
         ));
   }
 

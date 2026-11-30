@@ -24,7 +24,6 @@ import uk.co.nstauthority.scap.scap.plannedtender.activity.PlannedTenderActivity
 import uk.co.nstauthority.scap.scap.plannedtender.hasplannedtender.HasPlannedTenderController;
 import uk.co.nstauthority.scap.scap.plannedtender.list.PlannedTenderActivityListItem;
 import uk.co.nstauthority.scap.scap.scap.ScapId;
-import uk.co.nstauthority.scap.scap.scap.ScapService;
 import uk.co.nstauthority.scap.util.NotificationBannerUtils;
 
 @Controller
@@ -33,16 +32,13 @@ import uk.co.nstauthority.scap.util.NotificationBannerUtils;
 @ScapHasStatus(permittedStatuses = ScapDetailStatus.DRAFT)
 public class DeletePlannedTenderActivityController {
 
-  private final ScapService scapService;
   private final ScapDetailService scapDetailService;
   private final PlannedTenderService plannedTenderService;
   private final PlannedTenderActivityService plannedTenderActivityService;
 
   @Autowired
-  DeletePlannedTenderActivityController(ScapService scapService,
-                                        ScapDetailService scapDetailService, PlannedTenderService plannedTenderService,
+  DeletePlannedTenderActivityController(ScapDetailService scapDetailService, PlannedTenderService plannedTenderService,
                                         PlannedTenderActivityService plannedTenderActivityService) {
-    this.scapService = scapService;
     this.scapDetailService = scapDetailService;
     this.plannedTenderService = plannedTenderService;
     this.plannedTenderActivityService = plannedTenderActivityService;
@@ -51,8 +47,8 @@ public class DeletePlannedTenderActivityController {
   @GetMapping
   public ModelAndView renderPlannedTenderRemoval(@PathVariable("scapId") ScapId scapId,
                                                  @PathVariable("plannedTenderDetailId") Integer plannedTenderDetailId) {
-    scapService.getScapById(scapId);
-    var plannedTenderActivity = plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetailId);
+    var scapDetail = scapDetailService.getLatestByScapIdAndStatus(scapId, ScapDetailStatus.DRAFT);
+    var plannedTenderActivity = plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetailId, scapDetail);
     return plannedTenderRemovalModelAndView(scapId, plannedTenderActivity);
   }
 
@@ -60,10 +56,9 @@ public class DeletePlannedTenderActivityController {
   public ModelAndView deletePlannedTenderDetail(@PathVariable("scapId") ScapId scapId,
                                                 @PathVariable("plannedTenderDetailId") Integer plannedTenderDetailId,
                                                 RedirectAttributes redirectAttributes) {
-    var scap = scapService.getScapById(scapId);
-    var scapDetail = scapDetailService.getLatestByScap(scap);
+    var scapDetail = scapDetailService.getLatestByScapIdAndStatus(scapId, ScapDetailStatus.DRAFT);
     var plannedTender = plannedTenderService.getByScapDetail(scapDetail);
-    var plannedTenderDetail = plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetailId);
+    var plannedTenderDetail = plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetailId, scapDetail);
     plannedTenderActivityService.deletePlannedTenderDetail(plannedTenderDetail);
 
     NotificationBannerUtils.successBannerRedirect(

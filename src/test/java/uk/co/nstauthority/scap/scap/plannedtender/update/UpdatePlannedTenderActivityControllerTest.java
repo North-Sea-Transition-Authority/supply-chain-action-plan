@@ -28,6 +28,7 @@ import uk.co.nstauthority.scap.AbstractScapSubmitterControllerTest;
 import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.scap.RemunerationModel;
+import uk.co.nstauthority.scap.scap.detail.ScapDetailStatus;
 import uk.co.nstauthority.scap.scap.plannedtender.PlannedTenderController;
 import uk.co.nstauthority.scap.scap.plannedtender.activity.PlannedTenderActivity;
 import uk.co.nstauthority.scap.scap.plannedtender.activity.PlannedTenderActivityForm;
@@ -56,7 +57,7 @@ class UpdatePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
   @Test
   void renderPlannedTenderDetailForm() throws Exception {
     var form = new PlannedTenderActivityForm();
-    when(plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetail.getId()))
+    when(plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetail.getId(), scapDetail))
         .thenReturn(plannedTenderDetail);
     when(plannedTenderActivityFormService.getForm(plannedTenderDetail)).thenReturn(form);
 
@@ -74,7 +75,7 @@ class UpdatePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
 
   @Test
   void renderPlannedTenderDetailForm_noScap_expectNotFound() throws Exception {
-    when(scapService.getScapById(scap.getScapId()))
+    when(scapDetailService.getLatestByScapIdAndStatus(SCAP_ID, ScapDetailStatus.DRAFT))
         .thenThrow(new ScapEntityNotFoundException(
             String.format("No scap found with ID [%d]", scap.getId())));
 
@@ -87,7 +88,7 @@ class UpdatePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
 
   @Test
   void renderPlannedTenderDetailForm_noScapPlannedTender_expectNotFound() throws Exception {
-    when(plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetail.getId()))
+    when(plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetail.getId(), scapDetail))
         .thenThrow(new ScapEntityNotFoundException(
             String.format("No planned tender detail found with ID [%d]", plannedTenderDetail.getId())));
 
@@ -105,7 +106,7 @@ class UpdatePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
     var expectedRedirectUrl = ReverseRouter.route(on(PlannedTenderController.class)
         .renderPlannedTenderActivities(SCAP_ID));
 
-    when(plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetail.getId()))
+    when(plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetail.getId(), scapDetail))
         .thenReturn(plannedTenderDetail);
     when(plannedTenderActivityFormService.validate(any(BindingResult.class), eq(form)))
         .thenReturn(bindingResult);
@@ -129,7 +130,7 @@ class UpdatePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
     bindingResult.addError(
         new FieldError("form", "scopeDescription", "This field is required"));
 
-    when(plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetail.getId()))
+    when(plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetail.getId(), scapDetail))
         .thenReturn(plannedTenderDetail);
     when(plannedTenderActivityFormService.validate(any(BindingResult.class), eq(form)))
         .thenReturn(bindingResult);
@@ -153,7 +154,7 @@ class UpdatePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
 
   @Test
   void saveUpdatedPlannedTenderDetail_noPlannedTenderDetail_expectNotFound() throws Exception{
-    when(plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetail.getId()))
+    when(plannedTenderActivityService.getPlannedTenderDetailById(plannedTenderDetail.getId(), scapDetail))
         .thenThrow(new ScapEntityNotFoundException(
             String.format("Could not find planned tender detail with ID %d", plannedTenderDetail.getId())));
 
@@ -168,7 +169,7 @@ class UpdatePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
 
   @Test
   void saveUpdatedPlannedTenderDetail_noScap_expectNotFound() throws Exception{
-    when(scapService.getScapById(scap.getScapId())).thenThrow(
+    when(scapDetailService.getLatestByScapIdAndStatus(SCAP_ID, ScapDetailStatus.DRAFT)).thenThrow(
         new ScapEntityNotFoundException(
             String.format("Could not find SCAP with ID %d", plannedTenderDetail.getId())));
 

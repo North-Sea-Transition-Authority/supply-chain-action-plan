@@ -26,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.scap.RemunerationModel;
 import uk.co.nstauthority.scap.scap.actualtender.ActualTender;
+import uk.co.nstauthority.scap.scap.detail.ScapDetail;
 
 @ExtendWith(MockitoExtension.class)
 class ActualTenderActivityServiceTest {
@@ -79,6 +80,26 @@ class ActualTenderActivityServiceTest {
         .thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> actualTenderActivityService.getById(nonExistentId))
+        .isInstanceOf(ScapEntityNotFoundException.class);
+  }
+
+  @Test
+  void getByIdAndScapDetail_whenActivityBelongsToScapDetail_thenReturnActivity() {
+    var scapDetail = new ScapDetail(1);
+    var activity = new ActualTenderActivity(37);
+    when(actualTenderActivityRepository.findByIdAndActualTender_ScapDetail(37, scapDetail))
+        .thenReturn(Optional.of(activity));
+
+    assertThat(actualTenderActivityService.getById(37, scapDetail)).isEqualTo(activity);
+  }
+
+  @Test
+  void getByIdAndScapDetail_whenActivityNotOnScapDetail_thenThrow() {
+    var scapDetail = new ScapDetail(1);
+    when(actualTenderActivityRepository.findByIdAndActualTender_ScapDetail(37, scapDetail))
+        .thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> actualTenderActivityService.getById(37, scapDetail))
         .isInstanceOf(ScapEntityNotFoundException.class);
   }
 

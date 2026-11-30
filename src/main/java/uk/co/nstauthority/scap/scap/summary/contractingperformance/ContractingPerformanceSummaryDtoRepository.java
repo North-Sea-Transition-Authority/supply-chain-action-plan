@@ -43,7 +43,8 @@ class ContractingPerformanceSummaryDtoRepository {
             "JOIN AwardedContract ac ON ac.actualTenderActivity = ata " +
             "LEFT JOIN InvitationToTenderParticipant ittp ON ac.preferredBidder = ittp " +
             "WHERE s.id = :scapId " +
-            "AND :contractingPerformanceId IS NULL OR cp.id = :contractingPerformanceId", ContractingPerformanceSummaryDto.class)
+            "AND (:contractingPerformanceId IS NULL OR cp.id = :contractingPerformanceId)",
+        ContractingPerformanceSummaryDto.class)
         .setParameter("scapId", scapId.scapId())
         .setParameter("contractingPerformanceId", contractingPerformanceId)
         .setParameter("status", ScapDetailStatus.DRAFT)

@@ -25,6 +25,7 @@ import uk.co.nstauthority.scap.AbstractScapSubmitterControllerTest;
 import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.scap.RemunerationModel;
+import uk.co.nstauthority.scap.scap.detail.ScapDetailStatus;
 import uk.co.nstauthority.scap.scap.plannedtender.PlannedTender;
 import uk.co.nstauthority.scap.scap.plannedtender.PlannedTenderController;
 import uk.co.nstauthority.scap.scap.plannedtender.PlannedTenderService;
@@ -56,7 +57,7 @@ class DeletePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
 
   @Test
   void renderPlannedTenderRemoval_scapDoesNotExist_expectNotFound() throws Exception {
-    when(scapService.getScapById(SCAP_ID))
+    when(scapDetailService.getLatestByScapIdAndStatus(SCAP_ID, ScapDetailStatus.DRAFT))
         .thenThrow(new ScapEntityNotFoundException("Could not find SCAP with ID 32"));
 
     mockMvc.perform(get(
@@ -67,7 +68,7 @@ class DeletePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
 
   @Test
   void renderPlannedTenderRemoval_plannedTenderActivityDoesNotExist_expectNotFound() throws Exception {
-    when(plannedTenderActivityService.getPlannedTenderDetailById(PLANNED_ACTIVITY_ID))
+    when(plannedTenderActivityService.getPlannedTenderDetailById(PLANNED_ACTIVITY_ID, scapDetail))
         .thenThrow(new ScapEntityNotFoundException("Could not find planned tender activity with ID 100"));
 
     mockMvc.perform(get(
@@ -82,7 +83,7 @@ class DeletePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
     plannedTenderActivity.setScopeDescription("test scope description");
     plannedTenderActivity.setEstimatedValue(BigDecimal.valueOf(4.35));
     plannedTenderActivity.setRemunerationModel(RemunerationModel.LUMP_SUM);
-    when(plannedTenderActivityService.getPlannedTenderDetailById(PLANNED_ACTIVITY_ID)).thenReturn(plannedTenderActivity);
+    when(plannedTenderActivityService.getPlannedTenderDetailById(PLANNED_ACTIVITY_ID, scapDetail)).thenReturn(plannedTenderActivity);
 
     mockMvc.perform(get(
         ReverseRouter.route(on(DeletePlannedTenderActivityController.class)
@@ -100,7 +101,7 @@ class DeletePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
 
   @Test
   void deletePlannedTenderDetail_scapDoesNotExist_expectNotFound() throws Exception {
-    when(scapService.getScapById(SCAP_ID))
+    when(scapDetailService.getLatestByScapIdAndStatus(SCAP_ID, ScapDetailStatus.DRAFT))
         .thenThrow(new ScapEntityNotFoundException("Could not find SCAP with ID %S".formatted(SCAP_ID.scapId())));
 
     mockMvc.perform(post(
@@ -114,7 +115,7 @@ class DeletePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
 
   @Test
   void deletePlannedTenderDetail_plannedTenderActivityDoesNotExist_expectNotFound() throws Exception {
-    when(plannedTenderActivityService.getPlannedTenderDetailById(PLANNED_ACTIVITY_ID))
+    when(plannedTenderActivityService.getPlannedTenderDetailById(PLANNED_ACTIVITY_ID, scapDetail))
         .thenThrow(new ScapEntityNotFoundException("Could not find planned tender activity with ID 100"));
 
     mockMvc.perform(post(
@@ -133,7 +134,7 @@ class DeletePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
     var plannedTender = new PlannedTender();
 
     when(plannedTenderService.getByScapDetail(scapDetail)).thenReturn(plannedTender);
-    when(plannedTenderActivityService.getPlannedTenderDetailById(PLANNED_ACTIVITY_ID)).thenReturn(plannedTenderActivity);
+    when(plannedTenderActivityService.getPlannedTenderDetailById(PLANNED_ACTIVITY_ID, scapDetail)).thenReturn(plannedTenderActivity);
 
     mockMvc.perform(post(
         ReverseRouter.route(on(DeletePlannedTenderActivityController.class)
@@ -152,9 +153,8 @@ class DeletePlannedTenderActivityControllerTest extends AbstractScapSubmitterCon
         .renderPlannedTenderActivities(SCAP_ID));
     var plannedTender = new PlannedTender();
 
-    when(scapService.getScapById(SCAP_ID)).thenReturn(scap);
     when(plannedTenderService.getByScapDetail(scapDetail)).thenReturn(plannedTender);
-    when(plannedTenderActivityService.getPlannedTenderDetailById(PLANNED_ACTIVITY_ID)).thenReturn(plannedTenderActivity);
+    when(plannedTenderActivityService.getPlannedTenderDetailById(PLANNED_ACTIVITY_ID, scapDetail)).thenReturn(plannedTenderActivity);
     when(plannedTenderActivityService.hasExistingTenderDetails(plannedTender)).thenReturn(true);
 
     mockMvc.perform(post(

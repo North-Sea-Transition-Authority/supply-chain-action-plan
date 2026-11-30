@@ -28,6 +28,7 @@ import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import uk.co.nstauthority.scap.AbstractScapSubmitterControllerTest;
+import uk.co.nstauthority.scap.error.exception.ScapEntityNotFoundException;
 import uk.co.nstauthority.scap.mvc.ReverseRouter;
 import uk.co.nstauthority.scap.scap.actualtender.activity.ActualTenderActivity;
 import uk.co.nstauthority.scap.scap.actualtender.activity.ActualTenderActivityService;
@@ -73,8 +74,7 @@ class AwardedContractControllerTest extends AbstractScapSubmitterControllerTest 
 
   @Test
   void renderAwardedContractForm_NewAwardedContract() throws Exception {
-    when(scapService.getScapById(scap.getId())).thenReturn(scap);
-    when(actualTenderActivityService.getById(actualTenderActivity.getId())).thenReturn(actualTenderActivity);
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail)).thenReturn(actualTenderActivity);
     when(invitationToTenderParticipantService.getBidParticipants(actualTenderActivity)).thenReturn(bidParticipants);
     when(awardedContractService.getByActualTenderActivity(actualTenderActivity)).thenReturn(Optional.empty());
 
@@ -100,8 +100,7 @@ class AwardedContractControllerTest extends AbstractScapSubmitterControllerTest 
     var form = new AwardedContractForm();
     var preselectedCountry = Map.of(countryIsoCode, "Test Country");
 
-    when(scapService.getScapById(scap.getId())).thenReturn(scap);
-    when(actualTenderActivityService.getById(actualTenderActivity.getId())).thenReturn(actualTenderActivity);
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail)).thenReturn(actualTenderActivity);
     when(invitationToTenderParticipantService.getBidParticipants(actualTenderActivity)).thenReturn(bidParticipants);
     when(awardedContractService.getByActualTenderActivity(actualTenderActivity))
         .thenReturn(Optional.of(existingAwardedContract));
@@ -134,8 +133,7 @@ class AwardedContractControllerTest extends AbstractScapSubmitterControllerTest 
     ));
     var preselectedCountry = Map.of(String.valueOf(form.getPreferredBidderCountryIsoCode()), "United Kingdom");
 
-    when(scapService.getScapById(scap.getId())).thenReturn(scap);
-    when(actualTenderActivityService.getById(actualTenderActivity.getId())).thenReturn(actualTenderActivity);
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail)).thenReturn(actualTenderActivity);
     when(invitationToTenderParticipantService.getBidParticipants(actualTenderActivity)).thenReturn(bidParticipants);
     when(awardedContractFormService.validate(eq(form), any(BindingResult.class), eq(bidParticipants)))
         .thenReturn(bindingResultWithErrors);
@@ -168,8 +166,7 @@ class AwardedContractControllerTest extends AbstractScapSubmitterControllerTest 
     var expectedRedirectUrl = ReverseRouter.route(on(ActualTenderSummaryController.class)
         .renderActualTenderSummary(scap.getScapId()));
 
-    when(scapService.getScapById(scap.getId())).thenReturn(scap);
-    when(actualTenderActivityService.getById(actualTenderActivity.getId())).thenReturn(actualTenderActivity);
+    when(actualTenderActivityService.getById(actualTenderActivity.getId(), scapDetail)).thenReturn(actualTenderActivity);
     when(invitationToTenderParticipantService.getBidParticipants(actualTenderActivity)).thenReturn(bidParticipants);
     when(awardedContractFormService.validate(eq(form), any(BindingResult.class), eq(bidParticipants)))
         .thenReturn(bindingResultWithoutErrors);
@@ -183,5 +180,33 @@ class AwardedContractControllerTest extends AbstractScapSubmitterControllerTest 
         .andExpect(view().name(String.format("redirect:%s", expectedRedirectUrl)));
 
     verify(awardedContractService).saveAwardedContract(actualTenderActivity, form, bidParticipants);
+  }
+
+  private static final Integer OTHER_SCAPS_ACTIVITY_ID = 9999;
+
+  private void givenOtherScapsChildRecord() {
+    when(actualTenderActivityService.getById(OTHER_SCAPS_ACTIVITY_ID, scapDetail))
+        .thenThrow(new ScapEntityNotFoundException("Activity is not on this SCAP"));
+  }
+
+  @Test
+  void renderAwardedContractForm_whenNotOnThisScap_thenNotFound() throws Exception {
+    givenOtherScapsChildRecord();
+
+    mockMvc.perform(get(ReverseRouter.route(on(AwardedContractController.class)
+        .renderAwardedContractForm(SCAP_ID, OTHER_SCAPS_ACTIVITY_ID))))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void saveAwardedContractForm_whenNotOnThisScap_thenNotFound() throws Exception {
+    givenOtherScapsChildRecord();
+
+    mockMvc.perform(post(ReverseRouter.route(on(AwardedContractController.class)
+        .saveAwardedContractForm(SCAP_ID, OTHER_SCAPS_ACTIVITY_ID, null, emptyBindingResult())))
+            .with(csrf()))
+        .andExpect(status().isNotFound());
+
+    verify(awardedContractService, never()).saveAwardedContract(any(), any(), any());
   }
 }
