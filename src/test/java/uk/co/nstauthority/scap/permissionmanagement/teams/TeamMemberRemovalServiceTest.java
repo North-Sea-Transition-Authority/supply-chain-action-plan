@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.co.fivium.energyportal.starter.accounts.EnergyPortalServiceAccessService;
 import uk.co.fivium.energyportal.starter.serviceproviders.EnergyPortalAccountsMessagePublishingService;
+import uk.co.nstauthority.scap.energyportal.WebUserAccountId;
 import uk.co.nstauthority.scap.permissionmanagement.RolePermission;
 import uk.co.nstauthority.scap.permissionmanagement.TeamMemberTestUtil;
 import uk.co.nstauthority.scap.permissionmanagement.TeamMemberViewTestUtil;
@@ -132,6 +134,69 @@ class TeamMemberRemovalServiceTest {
         team.getUuid().toString()
     );
     verifyNoInteractions(energyPortalServiceAccessService);
+  }
+
+  @Test
+  void onUserCancelledEvent_whenUserInTeams_thenRemoveFromAllTeamsAndRemoveAccess() {
+    var firstTeam = TeamTestUtil.Builder().build();
+    var secondTeam = TeamTestUtil.Builder().build();
+    var firstTeamMember = TeamMemberTestUtil
+        .Builder()
+        .withRole(RegulatorTeamRole.ACCESS_MANAGER)
+        .withWebUserAccountId(1000)
+        .build();
+    var secondTeamMember = TeamMemberTestUtil
+        .Builder()
+        .withRole(IndustryTeamRole.ACCESS_MANAGER)
+        .withWebUserAccountId(1000)
+        .build();
+    var firstTeamRoles = List.of(
+        TeamMemberRoleTestUtil.Builder().withTeam(firstTeam).withWebUserAccountId(1000).build(),
+        TeamMemberRoleTestUtil.Builder().withTeam(firstTeam).withWebUserAccountId(1000).build()
+    );
+    var secondTeamRoles = List.of(
+        TeamMemberRoleTestUtil.Builder().withTeam(secondTeam).withWebUserAccountId(1000).build()
+    );
+    var allRoles = new ArrayList<>(firstTeamRoles);
+    allRoles.addAll(secondTeamRoles);
+
+    when(teamMemberRoleRepository.findAllByWuaId(1000L)).thenReturn(allRoles);
+    when(teamMemberService.getTeamMember(firstTeam, new WebUserAccountId(1000L))).thenReturn(firstTeamMember);
+    when(teamMemberService.getTeamMember(secondTeam, new WebUserAccountId(1000L))).thenReturn(secondTeamMember);
+    when(teamMemberRoleRepository.findAllByTeamAndWuaId(firstTeam, 1000L)).thenReturn(firstTeamRoles);
+    when(teamMemberRoleRepository.findAllByTeamAndWuaId(secondTeam, 1000L)).thenReturn(secondTeamRoles);
+    when(teamMemberService.getAllPermissionsForUser(1000L))
+        .thenReturn(List.of(RolePermission.GRANT_ROLES))
+        .thenReturn(List.of());
+
+    teamMemberRemovalService.onUserCancelledEvent(new UserCancelledEvent(1000L));
+
+    verify(teamMemberRoleRepository).deleteAll(firstTeamRoles);
+    verify(teamMemberRoleRepository).deleteAll(secondTeamRoles);
+    verify(energyPortalAccountsMessagePublishingService).publishRemoveUserFromTeam(
+        1000L,
+        firstTeam.getUuid().toString()
+    );
+    verify(energyPortalAccountsMessagePublishingService).publishRemoveUserFromTeam(
+        1000L,
+        secondTeam.getUuid().toString()
+    );
+    verify(energyPortalServiceAccessService).removeUser(1000L);
+    verify(teamMemberService, never()).getTeamMembers(any());
+  }
+
+  @Test
+  void onUserCancelledEvent_whenUserInNoTeams_thenDoNothing() {
+    when(teamMemberRoleRepository.findAllByWuaId(1000L)).thenReturn(List.of());
+
+    teamMemberRemovalService.onUserCancelledEvent(new UserCancelledEvent(1000L));
+
+    verify(teamMemberRoleRepository, never()).deleteAll(any());
+    verifyNoInteractions(
+        teamMemberService,
+        energyPortalAccountsMessagePublishingService,
+        energyPortalServiceAccessService
+    );
   }
 
   @Test

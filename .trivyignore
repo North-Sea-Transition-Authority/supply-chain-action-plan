@@ -51,6 +51,7 @@ CVE-2026-65905
 CVE-2026-68525
 CVE-2026-53404
 CVE-2026-55956
+CVE-2026-118028
 
 # org.bouncycastle:bcpkix-jdk18on
 CVE-2025-8916
@@ -71,6 +72,9 @@ CVE-2026-59171
 
 # org.postgresql:postgresql
 CVE-2026-54291
+
+# org.springframework:spring-web
+CVE-2026-59281
 
 # org.springframework:spring-webmvc
 CVE-2026-47884
